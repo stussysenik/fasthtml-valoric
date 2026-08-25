@@ -1,1 +1,4 @@
 python-fasthtml @ git+https://github.com/AnswerDotAI/fasthtml.git
+monsterui>=1.0.47
+uvicorn>=0.30.0
+pytest>=8.0.0
