@@ -66,10 +66,11 @@ def login_get(session):
 
 def login_post(session, email: str, password: str):
     """Process login."""
+    from fasthtml.common import Redirect
     user = login_user(session, email, password)
     if not user:
-        return Response(status_code=401, headers={"HX-Redirect": "/login?error=1"})
-    return Response(status_code=200, headers={"HX-Redirect": "/dashboard"})
+        return Redirect("/login?error=1")
+    return Redirect("/dashboard")
 
 def register_get(session):
     """Show registration form."""
@@ -87,11 +88,12 @@ def register_get(session):
 
 def register_post(session, email: str, password: str):
     """Process registration."""
+    from fasthtml.common import Redirect
     try:
         user = register_user(session, email, password)
-        return Response(status_code=200, headers={"HX-Redirect": "/dashboard"})
+        return Redirect("/dashboard")
     except ValueError as e:
-        return Response(status_code=400, headers={"HX-Redirect": "/register?error=1"})
+        return Redirect("/register?error=1")
 
 def logout_route(session):
     """Log out."""
@@ -226,6 +228,7 @@ def new_story_form_route(session):
 
 def api_new_story_route(session, title: str, author: str = "anonymous"):
     """Create a new story."""
+    from fasthtml.common import Redirect
     user = require_user(session)
     if not isinstance(user, dict):
         return user  # Redirect response
@@ -233,11 +236,11 @@ def api_new_story_route(session, title: str, author: str = "anonymous"):
     count = story_count(user['id'])
     allowed, msg = can_create_story(user, count)
     if not allowed:
-        return Response(status_code=403, headers={"HX-Trigger": f"alert('{msg}')"})
+        return Div(msg, style="color:#E8436A;padding:12px;")
     import random
     sid = str(random.randint(10_000_000, 99_999_999))
     create_story(sid, title, author, user['id'])
-    return Response(status_code=200, headers={"HX-Location": f"/story/{sid}/edit"})
+    return Redirect(f"/story/{sid}/edit")
 
 def story_editor_route(session, sid: str):
     """Edit a story — add scenes."""
@@ -325,6 +328,7 @@ def _row(*kids):
 
 def editor_form(sid):
     """Render the new scene editor form."""
+    import random
     pal_opts = "\n".join(f'<option value="{n}">{n}</option>' for n, *_ in PALETTES)
     algo_opts = "\n".join(f'<option value="{a}">{a}</option>' for a in ALGORITHMS)
     return Form(

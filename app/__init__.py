@@ -53,21 +53,19 @@ def create_app():
         return scene_partial_route(session, sid, idx)
 
     # ---- Auth ----
+    from starlette.requests import Request
+
     @rt("/login")
-    def login_get_route(session):
+    def login_route(session, request: Request, email: str = None, password: str = None):
+        if request.method == "POST" and email and password:
+            return login_post(session, email, password)
         return login_get(session)
 
-    @rt("/login", methods=["POST"])
-    def login_post_route(session, email: str, password: str):
-        return login_post(session, email, password)
-
     @rt("/register")
-    def register_get_route(session):
+    def register_route(session, request: Request, email: str = None, password: str = None):
+        if request.method == "POST" and email and password:
+            return register_post(session, email, password)
         return register_get(session)
-
-    @rt("/register", methods=["POST"])
-    def register_post_route(session, email: str, password: str):
-        return register_post(session, email, password)
 
     @rt("/logout")
     def logout(session):
@@ -88,14 +86,18 @@ def create_app():
         return story_editor_route(session, sid)
 
     # ---- API ----
-    @rt("/api/story", methods=["POST"])
-    def api_new_story(session, title: str, author: str = "anonymous"):
-        return api_new_story_route(session, title, author)
+    @rt("/api/story")
+    def api_new_story(session, request: Request, title: str = None, author: str = "anonymous"):
+        if request.method == "POST" and title:
+            return api_new_story_route(session, title, author)
+        return Response(status_code=405)
 
-    @rt("/api/story/{sid}/scene", methods=["POST"])
-    def api_add_scene(session, sid: str, seed: int, algorithm: str, palette: str,
-                       caption: str = "", bt: list[str] = [], bx: list[str] = []):
-        return api_add_scene_route(session, sid, seed, algorithm, palette, caption, bt, bx)
+    @rt("/api/story/{sid}/scene")
+    def api_add_scene(session, request: Request, sid: str, seed: int = None, algorithm: str = None,
+                       palette: str = None, caption: str = "", bt: list[str] = [], bx: list[str] = []):
+        if request.method == "POST":
+            return api_add_scene_route(session, sid, seed, algorithm, palette, caption, bt, bx)
+        return Response(status_code=405)
 
     # ---- Billing ----
     @rt("/upgrade")
