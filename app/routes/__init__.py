@@ -31,6 +31,7 @@ from fasthtml.common import *
 from app.core import *
 from app.plugins import *
 from app.ui import *
+from app.ui.roles import switch, toast
 from app.core.cerebras import is_available as cerebras_available, generate_scene as ai_generate_scene
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ def login_get(session, error: str = None):
     """Login form — product context."""
     error_msg = None
     if error == "invalid":
-        error_msg = Div("Invalid email or password. Please try again.", cls="error-msg", role="alert")
+        error_msg = toast("Invalid email or password. Please try again.")
 
     nav = Nav(
         A("← Home", href="/", cls="btn btn-ghost"),
@@ -88,9 +89,9 @@ def register_get(session, error: str = None):
     """Registration form — product context."""
     error_msg = None
     if error == "password_short":
-        error_msg = Div("Password must be at least 8 characters.", cls="error-msg", role="alert")
+        error_msg = toast("Password must be at least 8 characters.")
     elif error == "email_taken":
-        error_msg = Div("That email is already registered. Try logging in.", cls="error-msg", role="alert")
+        error_msg = toast("That email is already registered. Try logging in.")
 
     nav = Nav(
         A("← Home", href="/", cls="btn btn-ghost"),
@@ -377,13 +378,8 @@ def api_story_delete_route(session, sid):
 
 def _share_control(sid, public):
     """One visibility command — Share / Unshare — swapping itself."""
-    label = "Unshare" if public else "Share"
-    return Form(
-        Button(label, cls="btn", aria_pressed=str(public).lower()),
-        hx_post=f"/api/story/{sid}/public",
-        hx_swap="outerHTML", hx_target="this",
-        id="sharectl",
-    )
+    return switch("Unshare" if public else "Share", checked=public,
+                  hx_post=f"/api/story/{sid}/public", id="sharectl")
 
 
 def api_story_public_route(session, sid):
