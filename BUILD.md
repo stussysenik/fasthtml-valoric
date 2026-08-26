@@ -12,7 +12,7 @@
 3. [The Two Contexts: Landing vs Product](#the-two-contexts-landing-vs-product)
 4. [The Theme System](#the-theme-system)
 5. [The Generative Engine](#the-generative-engine)
-6. [Cerebras Integration](#cerebras-integration)
+6. [NVIDIA NIM Integration](#nvidia-nim-integration)
 7. [Running Locally](#running-locally)
 8. [Deploying](#deploying)
 9. [Testing](#testing)
@@ -44,7 +44,7 @@ app/
 ├── core/              ← THE MICROKERNEL (pure, no dependencies)
 │   ├── engine.py        · layout(), palette(), make_scene(), make_block()
 │   ├── renderer.py      · render_scene(), render_thumbnail()
-│   └── cerebras.py      · AI-assisted scene generation (optional)
+│   └── nim.py           · AI-assisted scene extraction (optional, NVIDIA NIM)
 │
 ├── plugins/           ← FEATURE EXTENSIONS (independent, swappable)
 │   ├── db.py            · SQLite persistence
@@ -211,31 +211,42 @@ Same inputs → same output. Always. This means:
 
 ---
 
-## Cerebras Integration
+## NVIDIA NIM Integration
 
-Optional AI-assisted scene generation via the Cerebras inference API.
+Optional AI-assisted scene extraction via the NVIDIA NIM API
+(OpenAI-compatible, `integrate.api.nvidia.com`).
 
 ### How it works
 
 1. User types a description: *"A calm ocean scene with waves"*
-2. StoryFrames sends it to Cerebras (OpenAI-compatible API)
-3. Cerebras returns: algorithm, palette, heading, body, caption
-4. StoryFrames renders the result using its own layout engine
+2. StoryFrames sends it to the configured NIM model with a closed JSON schema
+3. The reply passes `intent.validate()`; violations trigger one repair round
+4. Still invalid or unreachable → deterministic keyword fallback renders locally
 
-The core engine stays pure — Cerebras only suggests parameters. If the API is unavailable, the app falls back to keyword matching and random generation.
+The core engine stays pure — the model only proposes parameters. Model
+identity is configuration: swap `NIM_MODEL` without touching code.
+
+### Default model
+
+`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` — omni-modal MoE (text,
+image, video, audio), medium tier: 30B parameters, ~3B active. Verified
+against the live API; typical extraction latency 9–14s with instant
+deterministic fallback on failure. Model provisioning varies by account —
+check `GET /v1/models` and set `NIM_MODEL` accordingly
+(e.g. `mistralai/mistral-nemotron`).
 
 ### Setup
 
 ```bash
 # .env.local
 CEREBRAS_API_KEY=csk-your-key-here
-CEREBRAS_MODEL=llama3.1-8b   # optional, this is the default
+NIM_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning   # optional
 ```
 
 ### API surface
 
 ```python
-from app.core.cerebras import generate_scene, is_available
+from app.core.nim import generate_scene, is_available
 
 if is_available():
     scene = generate_scene("A bold opening with fire and energy")
@@ -257,8 +268,8 @@ git clone <repo-url> && cd storyframes
 # 2. Install (uses uv for speed)
 uv pip install -r requirements.txt
 
-# 3. Set your Cerebras key (optional)
-echo 'CEREBRAS_API_KEY=csk-your-key' > .env.local
+# 3. Set your NVIDIA NIM key (optional)
+echo 'NVIDIA_API_CREDENTIALS=nvapi-your-key' >> .env.local
 
 # 4. Run
 uvicorn app:app --reload --port 8000
@@ -278,7 +289,7 @@ The demo story is seeded automatically on first run. No setup needed.
 ```bash
 # Install flyctl, then:
 fly launch --dockerfile Dockerfile --name storyframes
-fly secrets set CEREBRAS_API_KEY=csk-your-key
+fly secrets set NVIDIA_API_CREDENTIALS=nvapi-your-key
 fly deploy
 ```
 
@@ -321,8 +332,8 @@ server {
 
 | Variable | Required | Default | Purpose |
 |----------|----------|---------|---------|
-| `CEREBRAS_API_KEY` | No | `""` | Enables AI-assisted generation |
-| `CEREBRAS_MODEL` | No | `llama3.1-8b` | Model for Cerebras API |
+| `NVIDIA_API_CREDENTIALS` | No | `""` | Enables AI-assisted generation (alt: `NIM_API_KEY`) |
+| `NIM_MODEL` | No | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | Model on NVIDIA NIM |
 | `PORT` | No | `8000` | Server port |
 
 ---

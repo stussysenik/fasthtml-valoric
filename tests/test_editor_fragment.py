@@ -1,5 +1,5 @@
 """Editor generate fragment — params visible, badge only when degraded."""
-from app.core.cerebras import _extract
+from app.core.nim import _extract
 from app.routes import _scene_added_fragment
 
 

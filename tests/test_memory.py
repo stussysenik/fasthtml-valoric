@@ -1,6 +1,6 @@
 """Retrieval — few-shot context appears with an index; degrades to zero without."""
 from app.core import memory
-from app.core.cerebras import _extract
+from app.core.nim import _extract
 
 
 def test_absent_dependency_yields_no_context(monkeypatch):
