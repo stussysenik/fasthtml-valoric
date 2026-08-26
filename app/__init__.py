@@ -14,7 +14,7 @@ from app.routes import (
     story_player_route, scene_partial_route,
     new_story_form_route, api_new_story_route,
     story_editor_route, api_add_scene_route,
-    upgrade_route, api_upgrade_route,
+    upgrade_route, api_upgrade_route, api_story_public_route,
 )
 
 # ---------------------------------------------------------------------------
@@ -98,6 +98,12 @@ def create_app():
                        bt: list[str] = [], bx: list[str] = []):
         if request.method == "POST":
             return api_add_scene_route(session, sid, seed, algorithm, palette, caption, ai_prompt, bt, bx)
+        return Response(status_code=405)
+
+    @rt("/api/story/{sid}/public")
+    def api_story_public(session, request: Request, sid: str):
+        if request.method == "POST":
+            return api_story_public_route(session, sid)
         return Response(status_code=405)
 
     # ---- Billing ----

@@ -1,18 +1,6 @@
 """Upgrade flow — POST /api/upgrade activates pro, requires a session."""
-import pytest
-from app.plugins import db as dbm
 from app.plugins import register_user, get_current_user, plan_limits
 from app.routes import api_upgrade_route
-
-
-@pytest.fixture()
-def fresh_db(tmp_path):
-    dbm._db = None
-    dbm._db_path = str(tmp_path / "upgrade.db")
-    yield
-    if dbm._db is not None:
-        dbm._db.close()
-    dbm._db = None
 
 
 def test_anonymous_redirects_to_login(fresh_db):

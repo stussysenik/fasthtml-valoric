@@ -7,7 +7,7 @@ Each plugin is independent and can be added/removed without touching the core.
 from .db import (
     get_db, init_db,
     get_stories, get_story, get_scenes,
-    create_story, add_scene, delete_story,
+    create_story, add_scene, delete_story, set_public,
     story_count,
 )
 from .auth import (
@@ -24,7 +24,7 @@ __all__ = [
     # db
     "get_db", "init_db",
     "get_stories", "get_story", "get_scenes",
-    "create_story", "add_scene", "delete_story",
+    "create_story", "add_scene", "delete_story", "set_public",
     "story_count",
     # auth
     "get_current_user", "login_user", "register_user", "logout_user", "require_user",

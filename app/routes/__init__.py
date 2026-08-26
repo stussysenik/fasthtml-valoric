@@ -320,6 +320,7 @@ def story_editor_route(session, sid: str):
     content = (
         H1(st['title'], cls="t-headline"),
         P("Add a scene. Tweak the seed, swap the algorithm, or describe it in words.", cls="t-body"),
+        _share_control(sid, bool(st.get('public'))),
         Div(
             # Left: form
             Div(
@@ -346,6 +347,33 @@ def story_editor_route(session, sid: str):
     )
 
     return product_page(f"Edit — {st['title']}", nav, *content)
+
+
+def _share_control(sid, public):
+    """One visibility command — Share / Unshare — swapping itself."""
+    label = "Unshare" if public else "Share"
+    return Form(
+        Button(label, cls="btn", aria_pressed=str(public).lower()),
+        hx_post=f"/api/story/{sid}/public",
+        hx_swap="outerHTML", hx_target="this",
+        id="sharectl",
+    )
+
+
+def api_story_public_route(session, sid):
+    """Owner toggles public visibility; Pro-gated; self-swapping control."""
+    user = require_user(session)
+    if not isinstance(user, dict):
+        return user
+    st = get_story(sid)
+    if not st or st.get('user_id') != user.get('id'):
+        return Response(status_code=403)
+    allowed, _msg = require_pro(user)
+    if not allowed:
+        return upgrade_prompt("Public sharing")
+    new_state = not st.get('public')
+    set_public(sid, new_state)
+    return _share_control(sid, new_state)
 
 
 def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: str,
