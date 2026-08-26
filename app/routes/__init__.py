@@ -431,8 +431,10 @@ def upgrade_route(session):
                     Li("Export to HTML/PNG"),
                     style="list-style:none;padding:0;margin:1rem 0;font-size:0.9rem;color:var(--text-muted);",
                 ),
-                A("Upgrade to Pro →", href="#", cls="btn btn-primary", style="width:100%;",
-                  hx_post="/api/upgrade", hx_swap="none"),
+                Form(
+                    Button("Upgrade to Pro", cls="btn btn-primary", style="width:100%;"),
+                    method="post", action="/api/upgrade",
+                ),
                 cls="card", style="flex:1;border-color:var(--accent);",
             ),
             style="display:flex;gap:1.5rem;margin-top:2rem;",
@@ -440,6 +442,15 @@ def upgrade_route(session):
         cls="container-narrow",
     )
     return product_page("Pricing", nav, content)
+
+
+def api_upgrade_route(session):
+    """Activate Pro for the session user."""
+    user = get_current_user(session)
+    if not user:
+        return Redirect("/login")
+    activate_pro(user['id'])
+    return Redirect("/dashboard")
 
 
 def _pricing_card(name, price, tagline, features, cta, cta_href, highlight=False):

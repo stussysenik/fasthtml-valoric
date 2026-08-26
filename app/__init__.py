@@ -14,7 +14,7 @@ from app.routes import (
     story_player_route, scene_partial_route,
     new_story_form_route, api_new_story_route,
     story_editor_route, api_add_scene_route,
-    upgrade_route,
+    upgrade_route, api_upgrade_route,
 )
 
 # ---------------------------------------------------------------------------
@@ -104,6 +104,12 @@ def create_app():
     @rt("/upgrade")
     def upgrade(session):
         return upgrade_route(session)
+
+    @rt("/api/upgrade")
+    def api_upgrade(session, request: Request):
+        if request.method == "POST":
+            return api_upgrade_route(session)
+        return Response(status_code=405)
 
     @rt("/pricing")
     def pricing(session):

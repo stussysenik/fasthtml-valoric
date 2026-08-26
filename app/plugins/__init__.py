@@ -15,7 +15,7 @@ from .auth import (
     auth_nav, login_form, register_form,
 )
 from .billing import (
-    PLANS, plan_limits, is_pro, require_pro,
+    PLANS, plan_limits, is_pro, require_pro, activate_pro,
     can_create_story, can_add_scene,
     upgrade_prompt, upgrade_page,
 )
@@ -30,7 +30,7 @@ __all__ = [
     "get_current_user", "login_user", "register_user", "logout_user", "require_user",
     "auth_nav", "login_form", "register_form",
     # billing
-    "PLANS", "plan_limits", "is_pro", "require_pro",
+    "PLANS", "plan_limits", "is_pro", "require_pro", "activate_pro",
     "can_create_story", "can_add_scene",
     "upgrade_prompt", "upgrade_page",
 ]
