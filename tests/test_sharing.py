@@ -25,7 +25,8 @@ def test_owner_toggles_then_anonymous_sees_scene(fresh_db):
     resp = api_story_public_route(session, "s1")
     assert type(resp).__name__ != "Response"
     html = to_xml(resp)
-    assert ">Unshare<" in html and 'aria-pressed="true"' in html
+    assert ">Unshare<" in html and 'aria-checked="true"' in html
+    assert 'role="switch"' in html
     assert "This story is private." not in str(story_player_route({}, "s1"))
 
 

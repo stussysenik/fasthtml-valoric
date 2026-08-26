@@ -7,7 +7,8 @@ App factory lives here. Root app.py re-exports for Procfile compatibility.
 import random
 from fasthtml.common import *
 from app.core import demo_stories
-from app.plugins import init_db, get_stories, create_story
+from app.core import memory
+from app.plugins import init_db, get_stories, get_scenes, create_story
 from app.routes import (
     home_route, login_get, login_post, register_get, register_post,
     logout_route, dashboard_route,
@@ -35,9 +36,20 @@ def seed_demo():
 # ---------------------------------------------------------------------------
 # App factory
 # ---------------------------------------------------------------------------
+def wire_memory():
+    """Feed the retrieval corpus from stored scenes (no second store of truth)."""
+    rows = []
+    for sid in get_stories():
+        for sc in get_scenes(sid):
+            if sc.get('caption'):
+                rows.append((sc['caption'], sc['algorithm'], sc['palette']))
+    memory.wire(rows)
+
+
 def create_app():
     """Create and configure the FastHTML app."""
     seed_demo()
+    wire_memory()
     app, rt = fast_app(pico=False)
 
     # ---- Public ----

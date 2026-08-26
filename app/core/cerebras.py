@@ -21,11 +21,13 @@ Environment:
 
 import os
 import json
+import random
 import urllib.request
 import urllib.error
-from typing import Optional
 
 from .engine import make_scene, make_block, ALGORITHMS, PALETTES
+from .intent import validate
+from . import memory
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -37,7 +39,7 @@ BASE_URL = "https://api.cerebras.ai/v1/chat/completions"
 # ---------------------------------------------------------------------------
 # HTTP client — no external deps, just urllib
 # ---------------------------------------------------------------------------
-def _call_cerebras(messages: list[dict], temperature: float = 0.7) -> Optional[str]:
+def _call_cerebras(messages: list[dict], temperature: float = 0.7):
     """Send a chat completion request to Cerebras. Returns content string or None."""
     if not API_KEY:
         return None
@@ -74,62 +76,91 @@ def is_available() -> bool:
     return bool(API_KEY)
 
 
-def generate_scene(prompt: str) -> dict:
-    """
-    Generate a complete scene from a natural language prompt.
+# ---------------------------------------------------------------------------
+# Extraction — prompt → SceneIntent → scene, with one repair round
+# ---------------------------------------------------------------------------
+EXTRACTION_SCHEMA = {
+    "algorithm": 'one of ["golden", "grid", "radial"] (required)',
+    "palette": 'one of ["carbon", "ocean", "moss", "sunset", "violet", "amber", "mono"] (required)',
+    "seed": "integer 100..9999 (required)",
+    "caption": f"a short caption, max 80 chars",
+    "blocks": '[1..6] of {"type": one of ["heading","body","label","stat","quote","small"], "text": str}',
+}
 
-    Returns a scene dict compatible with engine.make_scene():
-        {algorithm, seed, palette, caption, blocks}
 
-    Falls back to a deterministic random scene if API is unavailable.
+def _parse_json(content: str):
+    """Parse model output, tolerating markdown fences."""
+    clean = content.strip()
+    if clean.startswith("```"):
+        clean = clean.split("\n", 1)[1]
+        clean = clean.rsplit("\n```", 1)[0]
+    try:
+        return json.loads(clean)
+    except json.JSONDecodeError:
+        return None
+
+
+def _extract(prompt: str, transport) -> tuple:
+    """Run the extraction loop. Returns (scene, source); never raises.
+
+    source ∈ {model, repaired, fallback}. Every model reply passes
+    validate() before the engine sees it.
     """
     system = (
         "You are a generative layout designer for StoryFrames. "
-        "Given a scene description, output JSON with these fields:\n"
-        '  "algorithm": one of ["golden", "grid", "radial"]\n'
-        '  "palette": one of ["carbon", "ocean", "moss", "sunset", "violet", "amber", "mono"]\n'
-        '  "caption": a short poetic caption (max 12 words)\n'
-        '  "heading": main heading text (max 6 words)\n'
-        '  "body": supporting body text (max 20 words)\n'
-        '  "small": a small label or tag (max 4 words)\n'
-        "Output ONLY valid JSON, no markdown, no commentary."
+        "Given a scene description, output ONLY valid JSON matching this schema:\n"
+        + "\n".join(f'  "{k}": {v}' for k, v in EXTRACTION_SCHEMA.items())
     )
-
-    content = _call_cerebras([
+    neighbors = memory.context_for(prompt)
+    if neighbors:
+        system += "\n\nSimilar past scenes:\n" + "\n".join(neighbors)
+    messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
-    ])
+    ]
 
-    if content:
-        try:
-            # Strip markdown fences if present
-            clean = content.strip()
-            if clean.startswith("```"):
-                clean = clean.split("\n", 1)[1]  # remove ```json line
-                clean = clean.rsplit("\n```", 1)[0]  # remove closing ```
-            parsed = json.loads(clean)
-            return make_scene(
-                algorithm=parsed.get("algorithm", "golden"),
-                seed=__import__("random").randint(100, 9999),
-                pal=parsed.get("palette", "carbon"),
-                caption=parsed.get("caption", ""),
-                blocks=[
-                    make_block("heading", parsed.get("heading", "Untitled")),
-                    make_block("body", parsed.get("body", "")),
-                    make_block("small", parsed.get("small", "")),
-                    make_block("label", f"seed · {parsed.get('algorithm', 'golden')}"),
-                ],
-            )
-        except (json.JSONDecodeError, KeyError):
-            pass
+    for attempt in ("model", "repaired"):
+        content = transport(messages)
+        if not content:
+            break
+        parsed = _parse_json(content)
+        if parsed is None:
+            messages = messages[:2] + [{"role": "assistant", "content": content},
+                {"role": "user", "content": "That was not valid JSON. Output only JSON."}]
+            continue
+        violations = validate(parsed)
+        if isinstance(violations, dict):
+            intent = violations
+            return _scene_from_intent(intent), attempt
+        messages = messages[:2] + [{"role": "assistant", "content": content},
+            {"role": "user", "content": "Fix these violations and output only corrected JSON: "
+                                        + "; ".join(violations)}]
 
-    # Fallback: deterministic random scene
-    import random
-    rnd = random.Random(hash(prompt) % 2**32)
+    return _fallback_scene(prompt), "fallback"
+
+
+def _scene_from_intent(intent: dict) -> dict:
+    """Intent → engine scene. Deterministic given intent."""
     return make_scene(
-        algorithm=rnd.choice(ALGORITHMS),
+        algorithm=intent["algorithm"],
+        seed=intent["seed"],
+        pal=intent["palette"],
+        caption=intent.get("caption", ""),
+        blocks=[make_block(b["type"], b["text"]) for b in intent.get("blocks", [])]
+               or [make_block("label", f"seed · {intent['algorithm']}")],
+    )
+
+
+def _fallback_scene(prompt: str) -> dict:
+    """Deterministic keyword scene — same prompt in, same scene out."""
+    rnd = random.Random(hash(prompt) % 2**32)
+    algorithm = suggest_algorithm(prompt) if any(
+        w in prompt.lower() for w in ("orbit", "grid", "order", "calm", "bold")
+    ) else rnd.choice(ALGORITHMS)
+    return make_scene(
+        algorithm=algorithm,
         seed=rnd.randint(100, 9999),
-        pal=rnd.choice([p[0] for p in PALETTES]),
+        pal=suggest_palette(prompt),
         caption=prompt[:60],
         blocks=[
             make_block("heading", prompt.split(".")[0][:40]),
@@ -138,6 +169,20 @@ def generate_scene(prompt: str) -> dict:
             make_block("label", "generated"),
         ],
     )
+
+
+def generate_scene(prompt: str) -> tuple:
+    """
+    Generate a complete scene from a natural language prompt.
+
+    Returns (scene_dict, source) where source ∈ {model, repaired, fallback}.
+    The scene always passes validation; the API is never load-bearing.
+    """
+    return _extract(prompt, _transport)
+
+
+def _transport(messages: list[dict]):
+    return _call_cerebras(messages, temperature=0)
 
 
 def suggest_algorithm(prompt: str) -> str:

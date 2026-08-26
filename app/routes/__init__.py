@@ -31,6 +31,7 @@ from fasthtml.common import *
 from app.core import *
 from app.plugins import *
 from app.ui import *
+from app.ui.roles import switch, toast
 from app.core.cerebras import is_available as cerebras_available, generate_scene as ai_generate_scene
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ def login_get(session, error: str = None):
     """Login form — product context."""
     error_msg = None
     if error == "invalid":
-        error_msg = Div("Invalid email or password. Please try again.", cls="error-msg", role="alert")
+        error_msg = toast("Invalid email or password. Please try again.")
 
     nav = Nav(
         A("← Home", href="/", cls="btn btn-ghost"),
@@ -88,9 +89,9 @@ def register_get(session, error: str = None):
     """Registration form — product context."""
     error_msg = None
     if error == "password_short":
-        error_msg = Div("Password must be at least 8 characters.", cls="error-msg", role="alert")
+        error_msg = toast("Password must be at least 8 characters.")
     elif error == "email_taken":
-        error_msg = Div("That email is already registered. Try logging in.", cls="error-msg", role="alert")
+        error_msg = toast("That email is already registered. Try logging in.")
 
     nav = Nav(
         A("← Home", href="/", cls="btn btn-ghost"),
@@ -377,13 +378,8 @@ def api_story_delete_route(session, sid):
 
 def _share_control(sid, public):
     """One visibility command — Share / Unshare — swapping itself."""
-    label = "Unshare" if public else "Share"
-    return Form(
-        Button(label, cls="btn", aria_pressed=str(public).lower()),
-        hx_post=f"/api/story/{sid}/public",
-        hx_swap="outerHTML", hx_target="this",
-        id="sharectl",
-    )
+    return switch("Unshare" if public else "Share", checked=public,
+                  hx_post=f"/api/story/{sid}/public", id="sharectl")
 
 
 def api_story_public_route(session, sid):
@@ -419,14 +415,11 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
         return Div(msg, cls="error-msg")
 
     # AI-assisted path: if ai_prompt is provided, let Cerebras suggest the scene
+    source = None
     if ai_prompt and cerebras_available():
-        scene = ai_generate_scene(ai_prompt)
+        scene, source = ai_generate_scene(ai_prompt)
         add_scene(sid, scene)
-        return Div(
-            Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
-            Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
-                cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
-        )
+        return _scene_added_fragment(sid, scene, source)
 
     # Manual path
     blocks = [{"type": t, "text": x} for t, x in zip(bt or [], bx or [])]
@@ -434,10 +427,23 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
         blocks = [make_block("heading", "New scene"), make_block("label", f"seed {seed} · {algorithm}")]
     scene = make_scene(algorithm, seed, palette, caption, blocks)
     add_scene(sid, scene)
+    return _scene_added_fragment(sid, scene)
+
+
+def _scene_added_fragment(sid, scene, source=None):
+    """Editor fragment: thumbnail + params line (+ source badge when degraded)."""
+    badge = ""
+    if source and source != "model":
+        badge = Span(source, cls="t-mono", id="gen-source",
+                     aria_label=f"generation source {source}")
     return Div(
         Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
-        Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
-            cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
+        Div(
+            Span(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}", cls="t-mono"),
+            " " if badge else "",
+            badge,
+            style="padding:0.25rem 0 1.5rem;",
+        ),
     )
 
 
