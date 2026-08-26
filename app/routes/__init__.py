@@ -32,7 +32,7 @@ from app.core import *
 from app.plugins import *
 from app.ui import *
 from app.ui.roles import switch, toast
-from app.core.cerebras import is_available as cerebras_available, generate_scene as ai_generate_scene
+from app.core.nim import is_available as nim_available, generate_scene as ai_generate_scene
 
 # ---------------------------------------------------------------------------
 # Public — LANDING PAGE (marketing, editorial)
@@ -416,7 +416,7 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
 
     # AI-assisted path: if ai_prompt is provided, let Cerebras suggest the scene
     source = None
-    if ai_prompt and cerebras_available():
+    if ai_prompt and nim_available():
         scene, source = ai_generate_scene(ai_prompt)
         add_scene(sid, scene)
         return _scene_added_fragment(sid, scene, source)
@@ -547,7 +547,7 @@ def editor_form(sid: str):
                hx_include="[name='ai_prompt']",
                hx_target="#scenelist", hx_swap="afterbegin"),
         style="margin-top:1rem;",
-    ) if cerebras_available() else Div()
+    ) if nim_available() else Div()
 
     return Form(
         # Manual controls

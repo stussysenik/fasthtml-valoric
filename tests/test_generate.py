@@ -1,6 +1,6 @@
 """Extraction loop — validate before engine, one repair round, fallback."""
 import json
-from app.core.cerebras import _extract, generate_scene
+from app.core.nim import _extract, generate_scene
 from app.core.intent import validate
 
 

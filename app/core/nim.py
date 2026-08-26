@@ -1,22 +1,22 @@
 """
-StoryFrames × Cerebras — AI-assisted scene generation.
+StoryFrames × NVIDIA NIM — AI-assisted scene generation.
 
-Uses the Cerebras inference API (OpenAI-compatible) to generate scene content:
-algorithm selection, palette choice, and block copy — all from a text prompt.
+Uses the NVIDIA NIM inference API (OpenAI-compatible, integrate.api.nvidia.com)
+to extract scene parameters from a text prompt. The core layout engine stays
+pure — the model only proposes parameters; `intent.validate()` disposes.
 
-The core layout engine stays pure — Cerebras only suggests parameters.
-Deterministic rendering still happens locally via `engine.layout()`.
+Model identity is configuration: set NIM_MODEL to swap
+(e.g. google/gemma-4-31b-it, nvidia/nemotron-3-nano-omni) without code changes.
 
 ---
 API surface:
-    generate_scene(prompt: str) -> SceneDict
-    suggest_algorithm(prompt: str) -> str
-    suggest_palette(prompt: str) -> str
+    is_available() -> bool
+    generate_scene(prompt: str) -> (scene dict, source ∈ {model, repaired, fallback})
 ---
 
 Environment:
-    CEREBRAS_API_KEY  — required for AI features
-    CEREBRAS_MODEL    — optional, defaults to "llama3.1-8b"
+    NVIDIA_API_CREDENTIALS  — API key (falls back to NIM_API_KEY / NVIDIA_API_KEY)
+    NIM_MODEL               — optional, defaults to "google/gemma-4-31b-it"
 """
 
 import os
@@ -25,23 +25,30 @@ import random
 import urllib.request
 import urllib.error
 
-from .engine import make_scene, make_block, ALGORITHMS, PALETTES
+from .engine import make_scene, make_block, ALGORITHMS
 from .intent import validate
 from . import memory
 
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-API_KEY = os.environ.get("CEREBRAS_API_KEY", "")
-MODEL = os.environ.get("CEREBRAS_MODEL", "llama3.1-8b")
-BASE_URL = "https://api.cerebras.ai/v1/chat/completions"
+MODEL = os.environ.get("NIM_MODEL", "google/gemma-4-31b-it")
+BASE_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+
+
+def _api_key():
+    """Credential at call time — env may load after import."""
+    return (os.environ.get("NVIDIA_API_CREDENTIALS")
+            or os.environ.get("NIM_API_KEY")
+            or "")
 
 # ---------------------------------------------------------------------------
 # HTTP client — no external deps, just urllib
 # ---------------------------------------------------------------------------
-def _call_cerebras(messages: list[dict], temperature: float = 0.7):
-    """Send a chat completion request to Cerebras. Returns content string or None."""
-    if not API_KEY:
+def _call_nim(messages: list[dict], temperature: float = 0):
+    """Send a chat completion request to NIM. Returns content string or None."""
+    key = _api_key()
+    if not key:
         return None
 
     payload = json.dumps({
@@ -55,7 +62,8 @@ def _call_cerebras(messages: list[dict], temperature: float = 0.7):
         BASE_URL,
         data=payload,
         headers={
-            "Authorization": f"Bearer {API_KEY}",
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
             "Content-Type": "application/json",
         },
         method="POST",
@@ -67,14 +75,6 @@ def _call_cerebras(messages: list[dict], temperature: float = 0.7):
             return data["choices"][0]["message"]["content"]
     except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError):
         return None
-
-# ---------------------------------------------------------------------------
-# AI generation functions
-# ---------------------------------------------------------------------------
-def is_available() -> bool:
-    """Check if Cerebras API is configured."""
-    return bool(API_KEY)
-
 
 # ---------------------------------------------------------------------------
 # Extraction — prompt → SceneIntent → scene, with one repair round
@@ -89,7 +89,7 @@ EXTRACTION_SCHEMA = {
 
 
 def _parse_json(content: str):
-    """Parse model output, tolerating markdown fences."""
+    """Parse model output, tolerating fences and prose around the object."""
     clean = content.strip()
     if clean.startswith("```"):
         clean = clean.split("\n", 1)[1]
@@ -97,7 +97,33 @@ def _parse_json(content: str):
     try:
         return json.loads(clean)
     except json.JSONDecodeError:
-        return None
+        pass
+    start, end = clean.find("{"), clean.rfind("}")
+    if 0 <= start < end:
+        try:
+            return json.loads(clean[start:end + 1])
+        except json.JSONDecodeError:
+            return None
+    return None
+
+
+def is_available() -> bool:
+    """Check if NIM API is configured."""
+    return bool(_api_key())
+
+
+def generate_scene(prompt: str) -> tuple:
+    """
+    Generate a complete scene from a natural language prompt.
+
+    Returns (scene_dict, source) where source ∈ {model, repaired, fallback}.
+    The scene always passes validation; the API is never load-bearing.
+    """
+    return _extract(prompt, _transport)
+
+
+def _transport(messages: list[dict]):
+    return _call_nim(messages, temperature=0)
 
 
 def _extract(prompt: str, transport) -> tuple:
@@ -114,25 +140,24 @@ def _extract(prompt: str, transport) -> tuple:
     neighbors = memory.context_for(prompt)
     if neighbors:
         system += "\n\nSimilar past scenes:\n" + "\n".join(neighbors)
-    messages = [
+    base = [
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
     ]
 
     for attempt in ("model", "repaired"):
-        content = transport(messages)
+        content = transport(base)
         if not content:
             break
         parsed = _parse_json(content)
         if parsed is None:
-            messages = messages[:2] + [{"role": "assistant", "content": content},
+            base = base + [{"role": "assistant", "content": content},
                 {"role": "user", "content": "That was not valid JSON. Output only JSON."}]
             continue
         violations = validate(parsed)
         if isinstance(violations, dict):
-            intent = violations
-            return _scene_from_intent(intent), attempt
-        messages = messages[:2] + [{"role": "assistant", "content": content},
+            return _scene_from_intent(violations), attempt
+        base = base + [{"role": "assistant", "content": content},
             {"role": "user", "content": "Fix these violations and output only corrected JSON: "
                                         + "; ".join(violations)}]
 
@@ -171,43 +196,28 @@ def _fallback_scene(prompt: str) -> dict:
     )
 
 
-def generate_scene(prompt: str) -> tuple:
-    """
-    Generate a complete scene from a natural language prompt.
-
-    Returns (scene_dict, source) where source ∈ {model, repaired, fallback}.
-    The scene always passes validation; the API is never load-bearing.
-    """
-    return _extract(prompt, _transport)
-
-
-def _transport(messages: list[dict]):
-    return _call_cerebras(messages, temperature=0)
-
-
 def suggest_algorithm(prompt: str) -> str:
-    """Suggest an algorithm based on prompt mood. Returns algorithm name."""
-    prompt_lower = prompt.lower()
-    if any(w in prompt_lower for w in ["orbit", "center", "gravity", "radial", "spin", "around"]):
+    """Suggest an algorithm based on prompt mood."""
+    p = prompt.lower()
+    if any(w in p for w in ["orbit", "center", "gravity", "radial", "spin", "around"]):
         return "radial"
-    if any(w in prompt_lower for w in ["order", "grid", "structure", "columns", "rows", "matrix"]):
+    if any(w in p for w in ["order", "grid", "structure", "columns", "rows", "matrix"]):
         return "grid"
     return "golden"
 
 
 def suggest_palette(prompt: str) -> str:
-    """Suggest a palette based on prompt mood. Returns palette name."""
-    prompt_lower = prompt.lower()
+    """Suggest a palette based on prompt mood."""
     mood_map = {
         "ocean": ["sea", "water", "blue", "calm", "deep", "wave", "ocean"],
         "moss": ["forest", "green", "nature", "tree", "grow", "earth", "moss"],
         "sunset": ["sunset", "red", "warm", "dusk", "pink", "glow", "evening"],
         "violet": ["dream", "violet", "purple", "night", "mystic", "space", "cosmic"],
-        "amber": ["gold", "amber", "light", "bright", "sun", "warm", "honey"],
+        "amber": ["gold", "amber", "light", "bright", "sun", "honey"],
         "mono": ["minimal", "mono", "clean", "simple", "white", "black", "contrast"],
         "carbon": ["dark", "carbon", "bold", "strong", "fire", "orange", "power"],
     }
-    for palette, keywords in mood_map.items():
-        if any(w in prompt_lower for w in keywords):
-            return palette
+    for name, words in mood_map.items():
+        if any(w in prompt.lower() for w in words):
+            return name
     return "carbon"
