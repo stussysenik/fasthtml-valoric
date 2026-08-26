@@ -11,6 +11,7 @@ from .engine import (
     demo_stories, DEMO_ID,
 )
 from .renderer import render_scene, render_thumbnail, render_block
+from .intent import validate
 
 __all__ = [
     "layout", "palette", "W", "H",
@@ -18,4 +19,5 @@ __all__ = [
     "make_block", "make_scene", "make_story",
     "demo_stories", "DEMO_ID",
     "render_scene", "render_thumbnail", "render_block",
+    "validate",
 ]
