@@ -207,9 +207,9 @@ def story_player_route(session, sid: str):
                     role="region", aria_label="Scene viewer", aria_live="polite",
                 ),
                 Div(
-                    Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Previous scene"),
+                    Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/{(len(st['scenes'])-1)%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Previous scene"),
                     Div("1 / " + str(len(st['scenes'])), id="count", cls="count"),
-                    Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Next scene"),
+                    Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/{1%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Next scene"),
                     cls="controls",
                 ),
                 cls="stack-m",
@@ -220,10 +220,22 @@ def story_player_route(session, sid: str):
                 role="list", aria_label="Scene filmstrip",
             ),
         ),
+        NotStr(PLAYER_KEYS_JS),
     )
 
     return product_page(st['title'], nav, *content)
 
+
+PLAYER_KEYS_JS = """<script>
+document.addEventListener('keydown', function(e) {
+  var el = document.activeElement;
+  if (el && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(el.tagName) !== -1) return;
+  var btns = document.querySelectorAll('.controls button');
+  if (!btns.length) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); btns[0].click(); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); btns[1].click(); }
+});
+</script>"""
 
 def scene_partial_route(session, sid: str, idx: int):
     """HTMX partial — swap scene in player."""
