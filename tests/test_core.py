@@ -31,7 +31,7 @@ def test_layout_deterministic():
 def test_palette():
     """Palette lookup works."""
     pal = palette("ocean")
-    assert pal["accent"] == "#2E6BFF"
+    assert pal["accent"] == "#4D8AFF"
     assert pal["bg"] == "#06122B"
 
 def test_palette_fallback():

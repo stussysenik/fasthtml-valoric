@@ -15,10 +15,10 @@ W, H = 960, 540  # 16:9 generative canvas
 
 PALETTES = [
     ("carbon", "#FF5A1F", "#0E0F12", "#F4F1EA"),
-    ("ocean",  "#2E6BFF", "#06122B", "#EAF2FF"),
+    ("ocean",  "#4D8AFF", "#06122B", "#EAF2FF"),
     ("moss",   "#3FAE5A", "#0C1A10", "#EAF6EC"),
     ("sunset", "#E8436A", "#1A0A14", "#FDECEF"),
-    ("violet", "#8B5CF6", "#100A24", "#F1ECFE"),
+    ("violet", "#A78BFA", "#100A24", "#F1ECFE"),
     ("amber",  "#E6A200", "#1A1200", "#FBF3DC"),
     ("mono",   "#999999", "#101010", "#F2F2F2"),
 ]

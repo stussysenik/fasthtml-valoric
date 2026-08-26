@@ -109,14 +109,18 @@ def auth_nav(session):
         cls="topbar",
     )
 
-def login_form(return_to="/dashboard"):
+def login_form(return_to="/dashboard", error: str = None):
     """Render the login form."""
+    error_msg = None
+    if error == "invalid":
+        error_msg = Div("Invalid email or password. Please try again.", cls="error-msg", role="alert")
     return Div(
         H1("Welcome back"),
         P("Log in to your StoryFrames account.", cls="sub"),
+        error_msg,
         Form(
-            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com")),
-            Label("Password", Input(name="password", type="password", required=True)),
+            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com", aria_required="true")),
+            Label("Password", Input(name="password", type="password", required=True, aria_required="true")),
             Button("Log in →", cls="btn btn-accent", style="margin-top:16px;"),
             hx_post="/login", hx_swap="none",
         ),
@@ -125,14 +129,20 @@ def login_form(return_to="/dashboard"):
         style="max-width:420px;margin:80px auto;",
     )
 
-def register_form():
+def register_form(error: str = None):
     """Render the registration form."""
+    error_msg = None
+    if error == "password_short":
+        error_msg = Div("Password must be at least 8 characters.", cls="error-msg", role="alert")
+    elif error == "email_taken":
+        error_msg = Div("That email is already registered. Try logging in.", cls="error-msg", role="alert")
     return Div(
         H1("Create your account"),
         P("Start building generative stories.", cls="sub"),
+        error_msg,
         Form(
-            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com")),
-            Label("Password", Input(name="password", type="password", required=True, placeholder="Min 8 characters")),
+            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com", aria_required="true")),
+            Label("Password", Input(name="password", type="password", required=True, minlength="8", placeholder="Min 8 characters", aria_required="true")),
             Button("Create account →", cls="btn btn-accent", style="margin-top:16px;"),
             hx_post="/register", hx_swap="none",
         ),

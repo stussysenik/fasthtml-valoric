@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  StoryFrames — generative layout stories. A story is an ordered chain of scenes;
+  a scene is a deterministic layout grown from (seed, algorithm, blocks) via a pure
+  core function. No assets, no drag-and-drop: layout = f(data).
+
+  Tech stack:
+  - Python 3.13 + FastHTML (server-rendered HTML), HTMX for partial swaps.
+    No client framework. The DOM is the runtime.
+  - Microkernel: app/core is pure ((seed, algorithm, blocks) → cells); auth/db/billing
+    are plugins; routes are thin; ui/ is the design system.
+  - AI extraction: Cerebras (OpenAI-compatible) suggests scene params from a prompt.
+    The core stays pure — the LLM only proposes parameter values.
+
+  Product shape source of truth: BUILD.md + README.md + API.md at repo root.
+
+  Design law: Scandinavian (BUILD.md §Theme System) — restraint, whitespace as
+  material, typography carries hierarchy, function determines form, one accent
+  (#FF5A1F). Chrome strings are noun / value / ≤2-word command only.
+
+  Doctrine: extraction-first. ~90% of intelligence effort goes to the
+  prompt → SceneIntent extraction pipeline (see changes/generate-v2).
+
+rules:
+  proposal:
+    - Under 400 words. Cite verified file:line evidence for every "missing" claim.
+    - Always include "Non-goals".
+    - Name the user's control, response, and latency for each capability.
+  specs:
+    - SHALL requirements, each falsifiable, with GIVEN/WHEN/THEN scenarios.
+    - Design constraints cite Scandinavian law, never ad-hoc taste.
+    - No requirement may depend on a client framework; server-rendered only.
+  tasks:
+    - Each task is a vertical slice under 100 LOC that lands green alone.
+    - Order by user-visible value; each task ends runnable (`python app.py`).

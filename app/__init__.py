@@ -56,16 +56,16 @@ def create_app():
     from starlette.requests import Request
 
     @rt("/login")
-    def login_route(session, request: Request, email: str = None, password: str = None):
+    def login_route(session, request: Request, email: str = None, password: str = None, error: str = None):
         if request.method == "POST" and email and password:
             return login_post(session, email, password)
-        return login_get(session)
+        return login_get(session, error=error)
 
     @rt("/register")
-    def register_route(session, request: Request, email: str = None, password: str = None):
+    def register_route(session, request: Request, email: str = None, password: str = None, error: str = None):
         if request.method == "POST" and email and password:
             return register_post(session, email, password)
-        return register_get(session)
+        return register_get(session, error=error)
 
     @rt("/logout")
     def logout(session):
@@ -94,9 +94,10 @@ def create_app():
 
     @rt("/api/story/{sid}/scene")
     def api_add_scene(session, request: Request, sid: str, seed: int = None, algorithm: str = None,
-                       palette: str = None, caption: str = "", bt: list[str] = [], bx: list[str] = []):
+                       palette: str = None, caption: str = "", ai_prompt: str = "",
+                       bt: list[str] = [], bx: list[str] = []):
         if request.method == "POST":
-            return api_add_scene_route(session, sid, seed, algorithm, palette, caption, bt, bx)
+            return api_add_scene_route(session, sid, seed, algorithm, palette, caption, ai_prompt, bt, bx)
         return Response(status_code=405)
 
     # ---- Billing ----

@@ -1,189 +1,236 @@
 """
 StoryFrames Routes — HTTP layer.
 
-Thin routes that wire the core engine + plugins to HTTP.
-All business logic lives in core/ or plugins/.
+TWO CONTEXTS, clearly separated:
+
+  1. LANDING (public)     → landing_page()  — marketing, editorial, big type
+  2. PRODUCT (tool)       → product_page()  — functional, dense, clear
+
+The landing page sells the idea. The product page is the tool.
+They share design tokens (theme system) but have distinct layouts.
+
+---
+Route map:
+    GET  /                   → Landing page (marketing)
+    GET  /story/{sid}        → Product: story player
+    GET  /story/{sid}/scene/{idx}  → HTMX partial: swap scene
+    GET  /login              → Product: login form
+    POST /login              → Process login
+    GET  /register           → Product: signup form
+    POST /register           → Process signup
+    GET  /logout             → Clear session, redirect to /
+    GET  /dashboard          → Product: user's stories
+    GET  /new                → Product: new story form
+    GET  /story/{sid}/edit   → Product: story editor
+    POST /api/story          → JSON: create story
+    POST /api/story/{sid}/scene → JSON: add scene (manual or AI)
+    GET  /upgrade, /pricing  → Product: pricing page
 """
 
 from fasthtml.common import *
 from app.core import *
 from app.plugins import *
 from app.ui import *
+from app.core.cerebras import is_available as cerebras_available, generate_scene as ai_generate_scene
 
 # ---------------------------------------------------------------------------
-# Public routes
+# Public — LANDING PAGE (marketing, editorial)
 # ---------------------------------------------------------------------------
 def home_route(session):
-    """Home page — all public stories."""
+    """Public landing page — marketing, not the tool."""
     stories = get_stories()
-    # Only show public stories on home, or demo
-    public = {k: v for k, v in stories.items() if v.get('public') or k == 'demo'}
-    cards = []
-    for sid, st in public.items():
-        cards.append(story_card(st, film_thumb))
-    if not cards:
-        cards.append(Div(
-            H2("StoryFrames"),
-            P("Generative layout stories — author scenes, each one grows from a seed + algorithm.", cls="sub"),
-            A("Try the demo →", href="/story/demo", cls="btn btn-accent"),
-            style="padding:40px 0;",
-        ))
-    return page_shell("Stories",
-        Div(
-            Div(
-                A(APP_NAME, href="/", cls="brand"),
-                Div(
-                    A("Login", href="/login", cls="btn"),
-                    A("Sign up", href="/register", cls="btn btn-accent"),
-                    style="display:flex;gap:8px;",
-                ),
-                cls="topbar",
-            ),
-            Div(
-                H1("Stories are shapes."),
-                P("Each scene grows from a seed + an algorithm. Chain them into a story, play it back like a filmstrip.", cls="sub"),
-                *cards,
-            ),
-        )
-    )
+    return landing_page(stories)
+
 
 # ---------------------------------------------------------------------------
 # Auth routes
 # ---------------------------------------------------------------------------
-def login_get(session):
-    """Show login form."""
-    return page_shell("Log in",
-        Div(
-            Div(
-                A("← Home", href="/", cls="btn"),
-                Div(APP_NAME, cls="brand"),
-                A("Sign up", href="/register", cls="btn btn-accent"),
-                cls="topbar",
-            ),
-            login_form(),
-        )
+def login_get(session, error: str = None):
+    """Login form — product context."""
+    error_msg = None
+    if error == "invalid":
+        error_msg = Div("Invalid email or password. Please try again.", cls="error-msg", role="alert")
+
+    nav = Nav(
+        A("← Home", href="/", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
+        A("Sign up", href="/register", cls="btn btn-ghost"),
+        theme_toggle(),
+        cls="nav",
     )
+    content = Div(
+        H1("Welcome back", cls="t-headline"),
+        P("Log in to your StoryFrames account.", cls="t-body"),
+        error_msg,
+        Form(
+            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com", aria_required="true")),
+            Label("Password", Input(name="password", type="password", required=True, aria_required="true")),
+            Button("Log in →", cls="btn btn-primary", style="margin-top:1rem;"),
+            hx_post="/login", hx_swap="none",
+            cls="stack-m",
+        ),
+        P(A("Create an account →", href="/register"), style="margin-top:1.5rem;font-size:0.9rem;"),
+        cls="container-narrow",
+        style="max-width:420px;margin:4rem auto;",
+    )
+    return product_page("Log in", nav, content)
+
 
 def login_post(session, email: str, password: str):
     """Process login."""
-    from fasthtml.common import Redirect
     user = login_user(session, email, password)
     if not user:
-        return Redirect("/login?error=1")
+        return Redirect("/login?error=invalid")
     return Redirect("/dashboard")
 
-def register_get(session):
-    """Show registration form."""
-    return page_shell("Sign up",
-        Div(
-            Div(
-                A("← Home", href="/", cls="btn"),
-                Div(APP_NAME, cls="brand"),
-                A("Login", href="/login", cls="btn"),
-                cls="topbar",
-            ),
-            register_form(),
-        )
+
+def register_get(session, error: str = None):
+    """Registration form — product context."""
+    error_msg = None
+    if error == "password_short":
+        error_msg = Div("Password must be at least 8 characters.", cls="error-msg", role="alert")
+    elif error == "email_taken":
+        error_msg = Div("That email is already registered. Try logging in.", cls="error-msg", role="alert")
+
+    nav = Nav(
+        A("← Home", href="/", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
+        A("Login", href="/login", cls="btn btn-ghost"),
+        theme_toggle(),
+        cls="nav",
     )
+    content = Div(
+        H1("Create your account", cls="t-headline"),
+        P("Start building generative stories.", cls="t-body"),
+        error_msg,
+        Form(
+            Label("Email", Input(name="email", type="email", required=True, placeholder="you@example.com", aria_required="true")),
+            Label("Password", Input(name="password", type="password", required=True, minlength="8", placeholder="Min 8 characters", aria_required="true")),
+            Button("Create account →", cls="btn btn-primary", style="margin-top:1rem;"),
+            hx_post="/register", hx_swap="none",
+            cls="stack-m",
+        ),
+        P(A("Already have an account? Log in →", href="/login"), style="margin-top:1.5rem;font-size:0.9rem;"),
+        cls="container-narrow",
+        style="max-width:420px;margin:4rem auto;",
+    )
+    return product_page("Sign up", nav, content)
+
 
 def register_post(session, email: str, password: str):
     """Process registration."""
-    from fasthtml.common import Redirect
+    if len(password) < 8:
+        return Redirect("/register?error=password_short")
     try:
-        user = register_user(session, email, password)
+        register_user(session, email, password)
         return Redirect("/dashboard")
-    except ValueError as e:
-        return Redirect("/register?error=1")
+    except ValueError:
+        return Redirect("/register?error=email_taken")
+
 
 def logout_route(session):
-    """Log out."""
+    """Log out → public landing."""
     logout_user(session)
     return Response(status_code=303, headers={"Location": "/"})
 
-# ---------------------------------------------------------------------------
-# Dashboard (logged-in home)
-# ---------------------------------------------------------------------------
-def dashboard_route(session):
-    """User dashboard — their stories."""
-    user = require_user(session)
-    if not isinstance(user, dict):
-        return user  # Redirect response
-    stories = get_stories()
-    mine = {k: v for k, v in stories.items() if v.get('user_id') == user['id']}
-    cards = []
-    for sid, st in mine.items():
-        cards.append(story_card(st, film_thumb))
-    return page_shell("Dashboard",
-        Div(
-            Div(
-                A(APP_NAME, href="/", cls="brand"),
-                Div(
-                    Span(user['email'], style="font-family:monospace;font-size:12px;color:var(--text-muted);"),
-                    A("Logout", href="/logout", cls="btn"),
-                    style="display:flex;gap:12px;align-items:center;",
-                ),
-                cls="topbar",
-            ),
-            Div(
-                H1("Your stories"),
-                P(f"{len(mine)} stories · {plan_limits(user)['price']} plan", cls="sub"),
-                A("+ New story", href="/new", cls="btn btn-accent", style="margin-bottom:24px;"),
-                *(cards if cards else [empty_stories_state()]),
-            ),
-        )
-    )
 
 # ---------------------------------------------------------------------------
-# Story routes
+# Dashboard (logged-in home) — PRODUCT
+# ---------------------------------------------------------------------------
+def dashboard_route(session):
+    """User dashboard — the product's home screen."""
+    user = require_user(session)
+    if not isinstance(user, dict):
+        return user
+
+    stories = get_stories()
+    mine = {k: v for k, v in stories.items() if v.get('user_id') == user['id']}
+
+    nav = Nav(
+        A(APP_NAME, href="/", cls="nav-brand"),
+        Div(
+            Span(user['email'], cls="t-mono"),
+            A("Logout", href="/logout", cls="btn btn-ghost"),
+            theme_toggle(),
+            cls="nav-links",
+        ),
+        cls="nav",
+    )
+
+    cards = [story_card(st, film_thumb) for st in mine.values()]
+    content = [
+        H1("Your stories", cls="t-headline"),
+        P(f"{len(mine)} stories · {plan_limits(user)['price']} plan", cls="t-mono", style="margin-bottom:1.5rem;"),
+        A("+ New story", href="/new", cls="btn btn-primary", style="margin-bottom:2rem;"),
+    ] + (cards if cards else [empty_stories_state()])
+
+    return product_page("Dashboard", nav, *content)
+
+
+# ---------------------------------------------------------------------------
+# Story player — PRODUCT
 # ---------------------------------------------------------------------------
 def story_player_route(session, sid: str):
     """Play a story — filmstrip view."""
     st = get_story(sid)
     if not st:
-        return page_shell("Not found", Div(H1("No such story."), cls="wrap"))
-    # Check access: public, demo, or owner
+        return product_page("Not found",
+            Nav(A("← Home", href="/", cls="btn btn-ghost"), A(APP_NAME, href="/", cls="nav-brand"), cls="nav"),
+            H1("No such story.", cls="t-headline"))
+
     user = get_current_user(session)
     if not st.get('public') and st.get('id') != 'demo' and st.get('user_id') != (user.get('id') if user else None):
-        return page_shell("Private", Div(H1("This story is private."), cls="wrap"))
-    return page_shell(st['title'],
+        return product_page("Private",
+            Nav(A("← Home", href="/", cls="btn btn-ghost"), A(APP_NAME, href="/", cls="nav-brand"), cls="nav"),
+            H1("This story is private.", cls="t-headline"))
+
+    can_edit = user and st.get('user_id') == user.get('id')
+    nav = Nav(
+        A("← " + ("Dashboard" if user else "Home"), href="/dashboard" if user else "/", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
         Div(
-            Div(
-                A("← All stories", href="/" if not user else "/dashboard", cls="btn"),
-                Div(APP_NAME, cls="brand"),
-                A("Edit →", href=f"/story/{sid}/edit", cls="btn btn-accent") if (user and st.get('user_id') == user.get('id')) else Span(cls="btn", style="visibility:hidden;"),
-                cls="topbar",
-            ),
-            Div(
-                H1(st['title']),
-                P(f"{len(st['scenes'])} scenes · by {st['author']}", cls="sub"),
-                Div(
-                    Div(
-                        render_scene(st['scenes'][0]) if st['scenes'] else Div("No scenes yet.", cls="sub"),
-                        id="stage", cls="stage-wrap",
-                    ),
-                    Div(
-                        Div(
-                            Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage"),
-                            Div("1 / " + str(len(st['scenes'])), id="count", cls="count"),
-                            Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage"),
-                            cls="controls",
-                        ),
-                        cls="player",
-                    ),
-                ),
-                Div(
-                    *[film_thumb(s, i, sid, active=(i == 0)) for i, s in enumerate(st['scenes'])],
-                    cls="film",
-                ),
-            ),
-        )
+            *(A("Edit →", href=f"/story/{sid}/edit", cls="btn btn-primary"),) if can_edit else (),
+            theme_toggle(),
+            cls="nav-links",
+        ),
+        cls="nav",
     )
+
+    content = (
+        Article(
+            H1(st['title'], cls="t-headline"),
+            P(f"{len(st['scenes'])} scenes · by {st['author']}", cls="t-mono"),
+            Div(
+                Div(
+                    render_scene(st['scenes'][0]) if st['scenes'] else Div("No scenes yet.", cls="t-body"),
+                    id="stage", cls="stage-wrap",
+                    role="region", aria_label="Scene viewer", aria_live="polite",
+                ),
+                Div(
+                    Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Previous scene"),
+                    Div("1 / " + str(len(st['scenes'])), id="count", cls="count"),
+                    Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Next scene"),
+                    cls="controls",
+                ),
+                cls="stack-m",
+            ),
+            Div(
+                *[film_thumb(s, i, sid, active=(i == 0)) for i, s in enumerate(st['scenes'])],
+                cls="filmstrip",
+                role="list", aria_label="Scene filmstrip",
+            ),
+        ),
+    )
+
+    return product_page(st['title'], nav, *content)
+
 
 def scene_partial_route(session, sid: str, idx: int):
     """HTMX partial — swap scene in player."""
     st = get_story(sid)
     if not st or not (0 <= idx < len(st['scenes'])):
-        return Div("—", cls="sub")
+        return Div("—", cls="t-body")
+
     scene, total = st['scenes'][idx], len(st['scenes'])
     return Div(
         Div(render_scene(scene), cls="stage-wrap"),
@@ -195,113 +242,139 @@ def scene_partial_route(session, sid: str, idx: int):
         ),
     )
 
+
 # ---------------------------------------------------------------------------
-# Editor routes
+# Editor routes — PRODUCT
 # ---------------------------------------------------------------------------
 def new_story_form_route(session):
-    """Show new story form."""
+    """New story form."""
     user = require_user(session)
     if not isinstance(user, dict):
-        return user  # Redirect response
-    return page_shell("New story",
-        Div(
-            Div(
-                A("← Dashboard", href="/dashboard", cls="btn"),
-                Div(APP_NAME, cls="brand"),
-                Span(cls="btn", style="visibility:hidden;"),
-                cls="topbar",
-            ),
-            Div(
-                H1("Start a new story."),
-                P("Give it a title. Scenes come next.", cls="sub"),
-                Form(
-                    _row(
-                        Label("Title", Input(name="title", required=True, placeholder="e.g. The Shape of Water")),
-                        Label("Author", Input(name="author", value=user['email'])),
-                    ),
-                    Button("Create story →", cls="btn btn-accent", style="margin-top:16px;"),
-                    hx_post="/api/story", hx_swap="none",
-                ),
-            ),
-        )
+        return user
+
+    nav = Nav(
+        A("← Dashboard", href="/dashboard", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
+        theme_toggle(),
+        cls="nav",
     )
+    content = Div(
+        H1("Start a new story", cls="t-headline"),
+        P("Give it a title. Scenes come next.", cls="t-body"),
+        Form(
+            Label("Title", Input(name="title", required=True, placeholder="e.g. The Shape of Water", aria_required="true")),
+            Label("Author", Input(name="author", value=user["email"])),
+            Button("Create story →", cls="btn btn-primary", style="margin-top:1rem;"),
+            hx_post="/api/story", hx_swap="none",
+            cls="stack-m",
+        ),
+        cls="container-narrow",
+    )
+    return product_page("New story", nav, content)
+
 
 def api_new_story_route(session, title: str, author: str = "anonymous"):
     """Create a new story."""
-    from fasthtml.common import Redirect
     user = require_user(session)
     if not isinstance(user, dict):
-        return user  # Redirect response
-    # Check plan limits
+        return user
+
     count = story_count(user['id'])
     allowed, msg = can_create_story(user, count)
     if not allowed:
-        return Div(msg, style="color:#E8436A;padding:12px;")
+        return Div(msg, cls="error-msg")
+
     import random
     sid = str(random.randint(10_000_000, 99_999_999))
     create_story(sid, title, author, user['id'])
     return Redirect(f"/story/{sid}/edit")
 
+
 def story_editor_route(session, sid: str):
-    """Edit a story — add scenes."""
+    """Edit a story — add scenes manually or via AI."""
     user = require_user(session)
     if not isinstance(user, dict):
-        return user  # Redirect response
+        return user
+
     st = get_story(sid)
     if not st:
-        return page_shell("Not found", Div(H1("No such story."), cls="wrap"))
+        return product_page("Not found",
+            Nav(A("← Dashboard", href="/dashboard", cls="btn btn-ghost"), cls="nav"),
+            H1("No such story.", cls="t-headline"))
     if st.get('user_id') != user.get('id'):
-        return page_shell("Forbidden", Div(H1("Not your story."), cls="wrap"))
-    return page_shell(f"Edit — {st['title']}",
+        return product_page("Forbidden",
+            Nav(A("← Dashboard", href="/dashboard", cls="btn btn-ghost"), cls="nav"),
+            H1("Not your story.", cls="t-headline"))
+
+    nav = Nav(
+        A("← Player", href=f"/story/{sid}", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
         Div(
-            Div(
-                A("← Player", href=f"/story/{sid}", cls="btn"),
-                Div(APP_NAME, cls="brand"),
-                A("Open player →", href=f"/story/{sid}", cls="btn btn-accent"),
-                cls="topbar",
-            ),
-            Div(
-                H1(st['title']),
-                P("Add a scene. Tweak the seed, swap the algorithm, rewrite the blocks.", cls="sub"),
-                Div(
-                    # New scene form
-                    Div(
-                        H3("New scene", style="margin-bottom:12px;"),
-                        editor_form(sid),
-                        style="flex:1;min-width:0;",
-                    ),
-                    # Scene list
-                    Div(
-                        H3("Scenes", style="margin-bottom:12px;"),
-                        Div(
-                            *[Div(
-                                Div(render_scene(s), style="transform:scale(0.55);transform-origin:top left;"),
-                                Div(f"seed {s['seed']} · {s['algorithm']} · {s['palette']}",
-                                    style="font-family:monospace;font-size:11px;color:var(--text-muted);padding:6px 0 24px;"),
-                            ) for s in st['scenes']],
-                            id="scenelist",
-                        ),
-                        style="flex:1;min-width:0;",
-                    ),
-                    cls="grid2",
-                ),
-            ),
-        )
+            A("Open player →", href=f"/story/{sid}", cls="btn btn-primary"),
+            theme_toggle(),
+            cls="nav-links",
+        ),
+        cls="nav",
     )
 
+    content = (
+        H1(st['title'], cls="t-headline"),
+        P("Add a scene. Tweak the seed, swap the algorithm, or describe it in words.", cls="t-body"),
+        Div(
+            # Left: form
+            Div(
+                H3("New scene", cls="t-title"),
+                editor_form(sid),
+                cls="card",
+                style="flex:1;min-width:0;",
+            ),
+            # Right: scene list
+            Div(
+                H3("Scenes", cls="t-title"),
+                Div(
+                    *[Div(
+                        Div(render_scene(s), style="transform:scale(0.55);transform-origin:top left;"),
+                        Div(f"seed {s['seed']} · {s['algorithm']} · {s['palette']}", cls="t-mono", style="padding:0.250rem 0 1.5rem;"),
+                    ) for s in st['scenes']],
+                    id="scenelist",
+                ),
+                cls="card",
+                style="flex:1;min-width:0;",
+            ),
+            cls="grid-2",
+        ),
+    )
+
+    return product_page(f"Edit — {st['title']}", nav, *content)
+
+
 def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: str,
-                         caption: str = "", bt: list[str] = [], bx: list[str] = []):
-    """Add a scene to a story."""
+                         caption: str = "", ai_prompt: str = "",
+                         bt: list[str] = [], bx: list[str] = []):
+    """Add a scene to a story — manual OR AI-assisted."""
     user = require_user(session)
     if not isinstance(user, dict):
-        return user  # Redirect response
+        return user
+
     st = get_story(sid)
     if not st or st.get('user_id') != user.get('id'):
         return Div("Forbidden")
-    # Check plan limits
+
     allowed, msg = can_add_scene(user, len(st['scenes']))
     if not allowed:
-        return Div(msg, style="color:#E8436A;padding:12px;")
+        return Div(msg, cls="error-msg")
+
+    # AI-assisted path: if ai_prompt is provided, let Cerebras suggest the scene
+    if ai_prompt and cerebras_available():
+        scene = ai_generate_scene(ai_prompt)
+        add_scene(sid, scene)
+        return Div(
+            Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
+            Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
+                cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
+        )
+
+    # Manual path
     blocks = [{"type": t, "text": x} for t, x in zip(bt or [], bx or [])]
     if not blocks:
         blocks = [make_block("heading", "New scene"), make_block("label", f"seed {seed} · {algorithm}")]
@@ -310,49 +383,133 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
     return Div(
         Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
         Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
-            style="font-family:monospace;font-size:11px;color:var(--text-muted);padding:6px 0 24px;"),
+            cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
     )
 
+
 # ---------------------------------------------------------------------------
-# Upgrade route
+# Pricing — PRODUCT
 # ---------------------------------------------------------------------------
 def upgrade_route(session):
-    """Show upgrade/pricing page."""
-    return page_shell("Pricing", upgrade_page())
+    """Pricing page."""
+    nav = Nav(
+        A("← Dashboard", href="/dashboard", cls="btn btn-ghost"),
+        A(APP_NAME, href="/", cls="nav-brand"),
+        theme_toggle(),
+        cls="nav",
+    )
+    content = Div(
+        H1("Simple pricing", cls="t-headline"),
+        P("Start free. Upgrade when you need more.", cls="t-body"),
+        Div(
+            # Free
+            Div(
+                H3("Free", cls="t-title"),
+                Div("$0", style="font-size:2.5rem;font-weight:300;margin:0.75rem 0;"),
+                P("For trying things out", cls="t-body"),
+                Ul(
+                    Li("3 stories"),
+                    Li("10 scenes per story"),
+                    Li("All layout algorithms"),
+                    Li("No public sharing"),
+                    style="list-style:none;padding:0;margin:1rem 0;font-size:0.9rem;color:var(--text-muted);",
+                ),
+                A("Current plan", href="/dashboard", cls="btn", style="width:100%;cursor:default;opacity:0.5;"),
+                cls="card", style="flex:1;",
+            ),
+            # Pro
+            Div(
+                H3("Pro", cls="t-title"),
+                Div("$12/mo", style="font-size:2.5rem;font-weight:300;margin:0.75rem 0;"),
+                P("For serious storytellers", cls="t-body"),
+                Ul(
+                    Li("Unlimited stories"),
+                    Li("Unlimited scenes"),
+                    Li("All layout algorithms"),
+                    Li("Public sharing links"),
+                    Li("AI-assisted generation"),
+                    Li("Export to HTML/PNG"),
+                    style="list-style:none;padding:0;margin:1rem 0;font-size:0.9rem;color:var(--text-muted);",
+                ),
+                A("Upgrade to Pro →", href="#", cls="btn btn-primary", style="width:100%;",
+                  hx_post="/api/upgrade", hx_swap="none"),
+                cls="card", style="flex:1;border-color:var(--accent);",
+            ),
+            style="display:flex;gap:1.5rem;margin-top:2rem;",
+        ),
+        cls="container-narrow",
+    )
+    return product_page("Pricing", nav, content)
+
+
+def _pricing_card(name, price, tagline, features, cta, cta_href, highlight=False):
+    return Div(
+        H3(name, cls="t-title"),
+        Div(price, style="font-size:2.5rem;font-weight:300;margin:0.75rem 0;"),
+        P(tagline, cls="t-body"),
+        Ul(*[Li(f) for f in features],
+           style="list-style:none;padding:0;margin:1rem 0;font-size:0.9rem;color:var(--text-muted);"),
+        A(cta, href=cta_href, cls="btn " + ("btn-primary" if highlight else ""), style="width:100%;"),
+        cls="card", style="flex:1;" + ("border-color:var(--accent);" if highlight else ""),
+    )
+
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Editor form (used by story_editor_route)
 # ---------------------------------------------------------------------------
-def _row(*kids):
-    return Div(*kids, style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;")
-
-def editor_form(sid):
-    """Render the new scene editor form."""
+def editor_form(sid: str):
+    """Render the new scene editor form — manual + AI-assisted."""
     import random
     pal_opts = "\n".join(f'<option value="{n}">{n}</option>' for n, *_ in PALETTES)
     algo_opts = "\n".join(f'<option value="{a}">{a}</option>' for a in ALGORITHMS)
-    return Form(
-        _row(
-            Label("Seed", Input(name="seed", type="number", value=str(random.randint(100, 999)))),
-            Label("Algorithm", Select(NotStr(algo_opts), name="algorithm")),
-            Label("Palette", Select(NotStr(pal_opts), name="palette")),
-            Label("Caption", Input(name="caption", placeholder="Scene caption")),
+
+    ai_section = Div(
+        Div("— or describe your scene —", cls="t-mono", style="text-align:center;margin:1.5rem 0 0.5rem;color:var(--text-faint);"),
+        Textarea(
+            name="ai_prompt",
+            placeholder="e.g. A calm ocean scene with waves and a distant horizon",
+            style="min-height:60px;resize:vertical;",
+            aria_label="AI scene description",
         ),
+        Button("✨ Generate with AI", cls="btn btn-primary", style="margin-top:0.5rem;width:100%;",
+               hx_post=f"/api/story/{sid}/scene",
+               hx_include="[name='ai_prompt']",
+               hx_target="#scenelist", hx_swap="afterbegin"),
+        style="margin-top:1rem;",
+    ) if cerebras_available() else Div()
+
+    return Form(
+        # Manual controls
+        Div(
+            Label("Seed", Input(name="seed", type="number", value=str(random.randint(100, 999)), aria_label="Scene seed number")),
+            Label("Algorithm", Select(NotStr(algo_opts), name="algorithm", aria_label="Layout algorithm")),
+            Label("Palette", Select(NotStr(pal_opts), name="palette", aria_label="Color palette")),
+            Label("Caption", Input(name="caption", placeholder="Scene caption", aria_label="Scene caption")),
+            cls="form-row",
+        ),
+        # Block inputs
         Div(
             Table(
                 Thead(Tr(Th("type", style="text-align:left"), Th("text", style="text-align:left"))),
                 Tbody(
-                    Tr(Td(Input(value="heading", name="bt", style="width:90px;")),
-                       Td(Textarea("Title here", name="bx", style="min-height:48px;"))),
-                    Tr(Td(Input(value="body", name="bt", style="width:90px;")),
-                       Td(Textarea("Body copy.", name="bx", style="min-height:48px;"))),
-                    Tr(Td(Input(value="label", name="bt", style="width:90px;")),
-                       Td(Textarea("seed · algo", name="bx", style="min-height:48px;"))),
+                    Tr(Td(Input(value="heading", name="bt", style="width:90px;", aria_label="Block type 1")),
+                       Td(Textarea("Title here", name="bx", style="min-height:48px;", aria_label="Block text 1"))),
+                    Tr(Td(Input(value="body", name="bt", style="width:90px;", aria_label="Block type 2")),
+                       Td(Textarea("Body copy.", name="bx", style="min-height:48px;", aria_label="Block text 2"))),
+                    Tr(Td(Input(value="label", name="bt", style="width:90px;", aria_label="Block type 3")),
+                       Td(Textarea("seed · algo", name="bx", style="min-height:48px;", aria_label="Block text 3"))),
                 ),
-                style="margin:14px 0;width:100%;",
+                style="margin:1rem 0;width:100%;",
             ),
             style="overflow:hidden;",
         ),
-        Button("Add scene →", cls="btn btn-accent", style="margin-top:8px;"),
+        # Submit manual
+        Div(
+            Button("Add scene →", cls="btn btn-primary", style="margin-top:0.5rem;"),
+            Span(cls="spinner htmx-indicator"),
+            style="display:flex;align-items:center;gap:0.75rem;",
+        ),
+        # AI section
+        ai_section,
         hx_post=f"/api/story/{sid}/scene", hx_target="#scenelist", hx_swap="afterbegin",
     )
