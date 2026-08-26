@@ -164,7 +164,7 @@ seed=4242&algorithm=golden&palette=ocean&caption=IV.+The+return&bt[]=heading&bt[
 
 #### Mode 2: AI-assisted
 
-Provide `ai_prompt` instead. Cerebras suggests algorithm, palette, and copy.
+Provide `ai_prompt` instead. NVIDIA NIM suggests algorithm, palette, and copy.
 
 ```http
 POST /api/story/84729301/scene HTTP/1.1

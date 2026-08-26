@@ -6,7 +6,7 @@ to extract scene parameters from a text prompt. The core layout engine stays
 pure — the model only proposes parameters; `intent.validate()` disposes.
 
 Model identity is configuration: set NIM_MODEL to swap
-(e.g. google/gemma-4-31b-it, nvidia/nemotron-3-nano-omni) without code changes.
+(e.g. mistralai/mistral-nemotron, google/gemma-3-12b-it) without code changes.
 
 ---
 API surface:
@@ -16,7 +16,7 @@ API surface:
 
 Environment:
     NVIDIA_API_CREDENTIALS  — API key (falls back to NIM_API_KEY / NVIDIA_API_KEY)
-    NIM_MODEL               — optional, defaults to "google/gemma-4-31b-it"
+    NIM_MODEL               — optional; defaults to the omni-modal Nemotron 3 Nano
 """
 
 import os
@@ -32,7 +32,7 @@ from . import memory
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-MODEL = os.environ.get("NIM_MODEL", "google/gemma-4-31b-it")
+MODEL = os.environ.get("NIM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 BASE_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 
 
@@ -55,7 +55,7 @@ def _call_nim(messages: list[dict], temperature: float = 0):
         "model": MODEL,
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": 512,
+        "max_tokens": 1024,  # reasoning models spend tokens on CoT before JSON
     }).encode()
 
     req = urllib.request.Request(
@@ -73,7 +73,9 @@ def _call_nim(messages: list[dict], temperature: float = 0):
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read())
             return data["choices"][0]["message"]["content"]
-    except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError):
+    except (OSError, urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError):
+        # OSError spans socket/SSL/read-timeouts — transport death is never
+        # fatal: the caller falls back to deterministic generation.
         return None
 
 # ---------------------------------------------------------------------------
