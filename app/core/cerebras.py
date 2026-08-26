@@ -27,6 +27,7 @@ import urllib.error
 
 from .engine import make_scene, make_block, ALGORITHMS, PALETTES
 from .intent import validate
+from . import memory
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -110,6 +111,9 @@ def _extract(prompt: str, transport) -> tuple:
         "Given a scene description, output ONLY valid JSON matching this schema:\n"
         + "\n".join(f'  "{k}": {v}' for k, v in EXTRACTION_SCHEMA.items())
     )
+    neighbors = memory.context_for(prompt)
+    if neighbors:
+        system += "\n\nSimilar past scenes:\n" + "\n".join(neighbors)
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
