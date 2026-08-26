@@ -419,14 +419,11 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
         return Div(msg, cls="error-msg")
 
     # AI-assisted path: if ai_prompt is provided, let Cerebras suggest the scene
+    source = None
     if ai_prompt and cerebras_available():
-        scene = ai_generate_scene(ai_prompt)
+        scene, source = ai_generate_scene(ai_prompt)
         add_scene(sid, scene)
-        return Div(
-            Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
-            Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
-                cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
-        )
+        return _scene_added_fragment(sid, scene, source)
 
     # Manual path
     blocks = [{"type": t, "text": x} for t, x in zip(bt or [], bx or [])]
@@ -434,10 +431,23 @@ def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: s
         blocks = [make_block("heading", "New scene"), make_block("label", f"seed {seed} · {algorithm}")]
     scene = make_scene(algorithm, seed, palette, caption, blocks)
     add_scene(sid, scene)
+    return _scene_added_fragment(sid, scene)
+
+
+def _scene_added_fragment(sid, scene, source=None):
+    """Editor fragment: thumbnail + params line (+ source badge when degraded)."""
+    badge = ""
+    if source and source != "model":
+        badge = Span(source, cls="t-mono", id="gen-source",
+                     aria_label=f"generation source {source}")
     return Div(
         Div(render_scene(scene), style="transform:scale(0.55);transform-origin:top left;"),
-        Div(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}",
-            cls="t-mono", style="padding:0.25rem 0 1.5rem;"),
+        Div(
+            Span(f"seed {scene['seed']} · {scene['algorithm']} · {scene['palette']}", cls="t-mono"),
+            " " if badge else "",
+            badge,
+            style="padding:0.25rem 0 1.5rem;",
+        ),
     )
 
 
