@@ -15,6 +15,7 @@ from app.routes import (
     new_story_form_route, api_new_story_route,
     story_editor_route, api_add_scene_route,
     upgrade_route, api_upgrade_route, api_story_public_route,
+    api_story_delete_route,
 )
 
 # ---------------------------------------------------------------------------
@@ -90,6 +91,12 @@ def create_app():
     def api_new_story(session, request: Request, title: str = None, author: str = "anonymous"):
         if request.method == "POST" and title:
             return api_new_story_route(session, title, author)
+        return Response(status_code=405)
+
+    @rt("/api/story/{sid}")
+    def api_story(session, request: Request, sid: str):
+        if request.method == "DELETE":
+            return api_story_delete_route(session, sid)
         return Response(status_code=405)
 
     @rt("/api/story/{sid}/scene")

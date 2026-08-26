@@ -109,6 +109,8 @@ def make_story(id, title, author="anonymous", scenes=None):
 # ---------------------------------------------------------------------------
 # Demo content
 # ---------------------------------------------------------------------------
+DEMO_ID = "demo"
+
 def demo_stories():
     """Seed data for first-run experience."""
     return {

@@ -8,7 +8,7 @@ from .engine import (
     layout, palette, W, H,
     PALETTES, ALGORITHMS,
     make_block, make_scene, make_story,
-    demo_stories,
+    demo_stories, DEMO_ID,
 )
 from .renderer import render_scene, render_thumbnail, render_block
 
@@ -16,6 +16,6 @@ __all__ = [
     "layout", "palette", "W", "H",
     "PALETTES", "ALGORITHMS",
     "make_block", "make_scene", "make_story",
-    "demo_stories",
+    "demo_stories", "DEMO_ID",
     "render_scene", "render_thumbnail", "render_block",
 ]

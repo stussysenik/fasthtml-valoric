@@ -349,6 +349,20 @@ def story_editor_route(session, sid: str):
     return product_page(f"Edit — {st['title']}", nav, *content)
 
 
+def api_story_delete_route(session, sid):
+    """Owner deletes a story; demo is protected."""
+    user = require_user(session)
+    if not isinstance(user, dict):
+        return user
+    if sid == DEMO_ID:
+        return Div(P("Protected", cls="t-mono"), id=f"story-{sid}")
+    st = get_story(sid)
+    if not st or st.get('user_id') != user.get('id'):
+        return Response(status_code=403)
+    delete_story(sid)
+    return Response(status_code=204)
+
+
 def _share_control(sid, public):
     """One visibility command — Share / Unshare — swapping itself."""
     label = "Unshare" if public else "Share"
