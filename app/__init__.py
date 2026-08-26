@@ -14,7 +14,8 @@ from app.routes import (
     story_player_route, scene_partial_route,
     new_story_form_route, api_new_story_route,
     story_editor_route, api_add_scene_route,
-    upgrade_route,
+    upgrade_route, api_upgrade_route, api_story_public_route,
+    api_story_delete_route,
 )
 
 # ---------------------------------------------------------------------------
@@ -92,6 +93,10 @@ def create_app():
             return api_new_story_route(session, title, author)
         return Response(status_code=405)
 
+    @rt("/api/story/{sid}", methods=["DELETE"])
+    def api_story_delete(session, request: Request, sid: str):
+        return api_story_delete_route(session, sid)
+
     @rt("/api/story/{sid}/scene")
     def api_add_scene(session, request: Request, sid: str, seed: int = None, algorithm: str = None,
                        palette: str = None, caption: str = "", ai_prompt: str = "",
@@ -100,10 +105,22 @@ def create_app():
             return api_add_scene_route(session, sid, seed, algorithm, palette, caption, ai_prompt, bt, bx)
         return Response(status_code=405)
 
+    @rt("/api/story/{sid}/public")
+    def api_story_public(session, request: Request, sid: str):
+        if request.method == "POST":
+            return api_story_public_route(session, sid)
+        return Response(status_code=405)
+
     # ---- Billing ----
     @rt("/upgrade")
     def upgrade(session):
         return upgrade_route(session)
+
+    @rt("/api/upgrade")
+    def api_upgrade(session, request: Request):
+        if request.method == "POST":
+            return api_upgrade_route(session)
+        return Response(status_code=405)
 
     @rt("/pricing")
     def pricing(session):

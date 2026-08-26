@@ -72,6 +72,8 @@ def layout(algorithm, blocks, seed):
     cells = []
     root = (0, 0, W, H)
     {"golden": _golden_split, "grid": _grid, "radial": _radial}[algorithm](root, 3, cells, rnd)
+    if not blocks:
+        return []
     return [{"x": x, "y": y, "w": w, "h": h, "block": blocks[i % len(blocks)]}
             for i, (x, y, w, h) in enumerate(cells)]
 
@@ -107,6 +109,8 @@ def make_story(id, title, author="anonymous", scenes=None):
 # ---------------------------------------------------------------------------
 # Demo content
 # ---------------------------------------------------------------------------
+DEMO_ID = "demo"
+
 def demo_stories():
     """Seed data for first-run experience."""
     return {

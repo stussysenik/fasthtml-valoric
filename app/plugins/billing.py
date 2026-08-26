@@ -17,6 +17,7 @@ from fasthtml.common import *
 # ---------------------------------------------------------------------------
 PLANS = {
     "free": {
+        "name": "free",
         "max_stories": 3,
         "max_scenes_per_story": 10,
         "public_sharing": False,
@@ -24,6 +25,7 @@ PLANS = {
         "price": "$0",
     },
     "pro": {
+        "name": "pro",
         "max_stories": None,   # unlimited
         "max_scenes_per_story": None,  # unlimited
         "public_sharing": True,
@@ -31,6 +33,13 @@ PLANS = {
         "price": "$12/mo",
     },
 }
+
+def activate_pro(user_id):
+    """Set a user's plan to pro."""
+    from .db import get_db
+    db = get_db()
+    db.execute("UPDATE users SET plan='pro' WHERE id=?", (user_id,))
+    db.commit()
 
 def plan_limits(user):
     """Get plan limits for a user."""

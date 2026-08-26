@@ -845,7 +845,15 @@ def story_card(story: dict, thumb_fn) -> tuple:
         P(f"{len(scenes)} scenes · by {story.get('author', 'anonymous')}",
           cls="t-mono", style="margin:0.25rem 0 1rem;"),
         film,
-        A("Open player →", href=f"/story/{story['id']}", cls="btn btn-primary", style="margin-top:1rem;"),
+        Div(
+            A("Open player →", href=f"/story/{story['id']}", cls="btn btn-primary"),
+            Button("Delete", cls="btn btn-ghost",
+                   hx_delete=f"/api/story/{story['id']}",
+                   hx_confirm=f"Delete “{story['title']}”?",
+                   hx_target="closest .card", hx_swap="outerHTML",
+                   aria_label=f"Delete {story['title']}"),
+            style="display:flex;gap:0.5rem;margin-top:1rem;",
+        ),
         cls="card",
     )
 

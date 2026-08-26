@@ -207,9 +207,9 @@ def story_player_route(session, sid: str):
                     role="region", aria_label="Scene viewer", aria_live="polite",
                 ),
                 Div(
-                    Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Previous scene"),
+                    Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/{(len(st['scenes'])-1)%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Previous scene"),
                     Div("1 / " + str(len(st['scenes'])), id="count", cls="count"),
-                    Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/0", hx_target="#stage", aria_label="Next scene"),
+                    Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/{1%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Next scene"),
                     cls="controls",
                 ),
                 cls="stack-m",
@@ -220,10 +220,22 @@ def story_player_route(session, sid: str):
                 role="list", aria_label="Scene filmstrip",
             ),
         ),
+        NotStr(PLAYER_KEYS_JS),
     )
 
     return product_page(st['title'], nav, *content)
 
+
+PLAYER_KEYS_JS = """<script>
+document.addEventListener('keydown', function(e) {
+  var el = document.activeElement;
+  if (el && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(el.tagName) !== -1) return;
+  var btns = document.querySelectorAll('.controls button');
+  if (!btns.length) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); btns[0].click(); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); btns[1].click(); }
+});
+</script>"""
 
 def scene_partial_route(session, sid: str, idx: int):
     """HTMX partial — swap scene in player."""
@@ -320,6 +332,7 @@ def story_editor_route(session, sid: str):
     content = (
         H1(st['title'], cls="t-headline"),
         P("Add a scene. Tweak the seed, swap the algorithm, or describe it in words.", cls="t-body"),
+        _share_control(sid, bool(st.get('public'))),
         Div(
             # Left: form
             Div(
@@ -346,6 +359,47 @@ def story_editor_route(session, sid: str):
     )
 
     return product_page(f"Edit — {st['title']}", nav, *content)
+
+
+def api_story_delete_route(session, sid):
+    """Owner deletes a story; demo is protected."""
+    user = require_user(session)
+    if not isinstance(user, dict):
+        return user
+    if sid == DEMO_ID:
+        return Div(P("Protected", cls="t-mono"), id=f"story-{sid}")
+    st = get_story(sid)
+    if not st or st.get('user_id') != user.get('id'):
+        return Response(status_code=403)
+    delete_story(sid)
+    return Response(status_code=204)
+
+
+def _share_control(sid, public):
+    """One visibility command — Share / Unshare — swapping itself."""
+    label = "Unshare" if public else "Share"
+    return Form(
+        Button(label, cls="btn", aria_pressed=str(public).lower()),
+        hx_post=f"/api/story/{sid}/public",
+        hx_swap="outerHTML", hx_target="this",
+        id="sharectl",
+    )
+
+
+def api_story_public_route(session, sid):
+    """Owner toggles public visibility; Pro-gated; self-swapping control."""
+    user = require_user(session)
+    if not isinstance(user, dict):
+        return user
+    st = get_story(sid)
+    if not st or st.get('user_id') != user.get('id'):
+        return Response(status_code=403)
+    allowed, _msg = require_pro(user)
+    if not allowed:
+        return upgrade_prompt("Public sharing")
+    new_state = not st.get('public')
+    set_public(sid, new_state)
+    return _share_control(sid, new_state)
 
 
 def api_add_scene_route(session, sid: str, seed: int, algorithm: str, palette: str,
@@ -431,8 +485,10 @@ def upgrade_route(session):
                     Li("Export to HTML/PNG"),
                     style="list-style:none;padding:0;margin:1rem 0;font-size:0.9rem;color:var(--text-muted);",
                 ),
-                A("Upgrade to Pro →", href="#", cls="btn btn-primary", style="width:100%;",
-                  hx_post="/api/upgrade", hx_swap="none"),
+                Form(
+                    Button("Upgrade to Pro", cls="btn btn-primary", style="width:100%;"),
+                    method="post", action="/api/upgrade",
+                ),
                 cls="card", style="flex:1;border-color:var(--accent);",
             ),
             style="display:flex;gap:1.5rem;margin-top:2rem;",
@@ -440,6 +496,15 @@ def upgrade_route(session):
         cls="container-narrow",
     )
     return product_page("Pricing", nav, content)
+
+
+def api_upgrade_route(session):
+    """Activate Pro for the session user."""
+    user = get_current_user(session)
+    if not user:
+        return Redirect("/login")
+    activate_pro(user['id'])
+    return Redirect("/dashboard")
 
 
 def _pricing_card(name, price, tagline, features, cta, cta_href, highlight=False):

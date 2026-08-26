@@ -160,6 +160,12 @@ def add_scene(story_id, scene):
         )
     db.commit()
 
+def set_public(sid, flag):
+    """Toggle a story's public visibility."""
+    db = init_db()
+    db.execute("UPDATE stories SET public=? WHERE id=?", (1 if flag else 0, sid))
+    db.commit()
+
 def delete_story(sid):
     """Delete a story and all its scenes/blocks."""
     db = init_db()
