@@ -93,11 +93,9 @@ def create_app():
             return api_new_story_route(session, title, author)
         return Response(status_code=405)
 
-    @rt("/api/story/{sid}")
-    def api_story(session, request: Request, sid: str):
-        if request.method == "DELETE":
-            return api_story_delete_route(session, sid)
-        return Response(status_code=405)
+    @rt("/api/story/{sid}", methods=["DELETE"])
+    def api_story_delete(session, request: Request, sid: str):
+        return api_story_delete_route(session, sid)
 
     @rt("/api/story/{sid}/scene")
     def api_add_scene(session, request: Request, sid: str, seed: int = None, algorithm: str = None,
