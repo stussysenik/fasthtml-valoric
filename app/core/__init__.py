@@ -12,6 +12,8 @@ from .engine import (
 )
 from .renderer import render_scene, render_thumbnail, render_block
 from .intent import validate
+from .export import export_scene_png, export_scene_html
+from .analytics import record_view, summary as analytics_summary
 
 __all__ = [
     "layout", "palette", "W", "H",
@@ -20,4 +22,6 @@ __all__ = [
     "demo_stories", "DEMO_ID",
     "render_scene", "render_thumbnail", "render_block",
     "validate",
+    "export_scene_png", "export_scene_html",
+    "record_view", "analytics_summary",
 ]

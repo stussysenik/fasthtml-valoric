@@ -4,7 +4,7 @@ Adapted from `~/Desktop/valoric/CLAUDE.md` behavior mechanisms, sized to this tr
 
 ## Session Start (mandatory)
 
-- **Read `BUILD.md` first** — product shape, architecture, theme system, roadmap.
+- **Read `BUILD.md` first** — product shape, architecture, theme system, API reference, roadmap.
   Then `openspec/config.yaml` context and any `openspec/changes/*/tasks.md` in flight.
 - Never re-ask direction the docs already answer.
 

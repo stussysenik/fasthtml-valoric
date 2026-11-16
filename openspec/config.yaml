@@ -6,14 +6,14 @@ context: |
   core function. No assets, no drag-and-drop: layout = f(data).
 
   Tech stack:
-  - Python 3.13 + FastHTML (server-rendered HTML), HTMX for partial swaps.
+  - Python 3.12 + FastHTML (server-rendered HTML), HTMX for partial swaps.
     No client framework. The DOM is the runtime.
   - Microkernel: app/core is pure ((seed, algorithm, blocks) → cells); auth/db/billing
     are plugins; routes are thin; ui/ is the design system.
   - AI extraction: Cerebras (OpenAI-compatible) suggests scene params from a prompt.
     The core stays pure — the LLM only proposes parameter values.
 
-  Product shape source of truth: BUILD.md + README.md + API.md at repo root.
+  Product shape source of truth: BUILD.md + README.md at repo root.
 
   Design law: Scandinavian (BUILD.md §Theme System) — restraint, whitespace as
   material, typography carries hierarchy, function determines form, one accent

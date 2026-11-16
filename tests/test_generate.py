@@ -21,7 +21,7 @@ def test_valid_model_reply_used_directly():
 
 
 def test_hallucinated_param_triggers_repair():
-    replies = [_reply(algorithm="spiral", font="inter"), _reply()]
+    replies = [_reply(algorithm="hexagonal", font="inter"), _reply()]
     calls = []
 
     def transport(msgs):
@@ -31,12 +31,12 @@ def test_hallucinated_param_triggers_repair():
     scene, source = _extract("p", transport)
     assert source == "repaired"
     assert len(calls) == 2
-    assert "spiral" in calls[1][-1]["content"] and "font" in calls[1][-1]["content"]
+    assert "hexagonal" in calls[1][-1]["content"] and "font" in calls[1][-1]["content"]
     assert scene["algorithm"] == "grid"
 
 
 def test_invalid_after_repair_falls_back():
-    replies = [_reply(algorithm="spiral"), _reply(palette="neon")]
+    replies = [_reply(algorithm="hexagonal"), _reply(palette="neon")]
     calls = []
 
     def transport(msgs):

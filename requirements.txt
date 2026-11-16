@@ -1,4 +1,7 @@
+# StoryFrames dependencies
+# Microkernel: pure Python, no client framework
 python-fasthtml @ git+https://github.com/AnswerDotAI/fasthtml.git
 monsterui>=1.0.47
+pillow>=12.3.0
 uvicorn>=0.30.0
 pytest>=8.0.0

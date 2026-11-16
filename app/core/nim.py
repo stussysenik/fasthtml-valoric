@@ -82,7 +82,7 @@ def _call_nim(messages: list[dict], temperature: float = 0):
 # Extraction — prompt → SceneIntent → scene, with one repair round
 # ---------------------------------------------------------------------------
 EXTRACTION_SCHEMA = {
-    "algorithm": 'one of ["golden", "grid", "radial"] (required)',
+    "algorithm": 'one of ["golden", "grid", "radial", "spiral", "mosaic", "stack"] (required)',
     "palette": 'one of ["carbon", "ocean", "moss", "sunset", "violet", "amber", "mono"] (required)',
     "seed": "integer 100..9999 (required)",
     "caption": f"a short caption, max 80 chars",
@@ -205,6 +205,12 @@ def suggest_algorithm(prompt: str) -> str:
         return "radial"
     if any(w in p for w in ["order", "grid", "structure", "columns", "rows", "matrix"]):
         return "grid"
+    if any(w in p for w in ["spiral", "swirl", "vortex", "curve", "flow", "cascade"]):
+        return "spiral"
+    if any(w in p for w in ["mosaic", "tile", "patchwork", "collage", "fragment", "stained"]):
+        return "mosaic"
+    if any(w in p for w in ["stack", "layer", "band", "strip", "magazine", "editorial"]):
+        return "stack"
     return "golden"
 
 

@@ -23,7 +23,7 @@ PALETTES = [
     ("mono",   "#999999", "#101010", "#F2F2F2"),
 ]
 
-ALGORITHMS = ["golden", "grid", "radial"]
+ALGORITHMS = ["golden", "grid", "radial", "spiral", "mosaic", "stack"]
 
 # ---------------------------------------------------------------------------
 # Generative layout engine — pure functions of (seed, algorithm, blocks)
@@ -62,6 +62,67 @@ def _radial(r, depth, cells, rnd):
                       round(rad), round(rad)))
     cells.append((round(cx - 150), round(cy - 90), 300, 180))
 
+
+def _spiral(r, depth, cells, rnd):
+    """Fibonacci spiral — cells spiral inward, shrinking by phi.
+
+    Organic, dynamic. Blocks orbit a shrinking center, each one smaller
+    than the last. The eye follows the curve inward.
+    """
+    phi = 1.6180339887
+    x, y, w, h = r
+    n = rnd.randint(5, 8)
+    for i in range(n):
+        # Each cell shrinks by phi, rotates ~90°
+        sw = round(w / (phi ** (i * 0.5)))
+        sh = round(h / (phi ** (i * 0.5)))
+        # Offset rotates around the center
+        angle = i * math.pi / 2 + rnd.uniform(-0.2, 0.2)
+        cx = x + w / 2 + math.cos(angle) * (w - sw) / 2 * 0.6
+        cy = y + h / 2 + math.sin(angle) * (h - sh) / 2 * 0.6
+        cells.append((round(cx - sw / 2), round(cy - sh / 2), sw, sh))
+
+
+def _mosaic(r, depth, cells, rnd):
+    """Irregular mosaic — varying-size tiles filling the canvas.
+
+    No strict grid. Tiles of different sizes pack the space like
+    a stained-glass window. Each tile is a different proportion.
+    """
+    x, y, w, h = r
+    n = rnd.randint(5, 9)
+    for i in range(n):
+        # Random size between 18% and 45% of canvas
+        tw = round(w * rnd.uniform(0.18, 0.45))
+        th = round(h * rnd.uniform(0.18, 0.45))
+        # Position within canvas bounds (clamped)
+        tx = round(x + max(0, min(rnd.uniform(-10, w - tw + 10), w - tw)))
+        ty = round(y + max(0, min(rnd.uniform(-10, h - th + 10), h - th)))
+        cells.append((tx, ty, tw, th))
+
+
+def _stack(r, depth, cells, rnd):
+    """Stacked bands — horizontal layers, editorial rhythm.
+
+    Clean horizontal bands of varying height. Each band is full-width.
+    Feels like a magazine spread or vertical filmstrip.
+    """
+    x, y, w, h = r
+    n = rnd.randint(3, 6)
+    # Varying band heights that sum to canvas height
+    weights = [rnd.uniform(0.8, 1.5) for _ in range(n)]
+    total_w = sum(weights)
+    band_h = round(h / total_w * weights[0])
+    for i in range(n):
+        if i == n - 1:
+            bh = h - (y - r[1])  # last band takes remaining space
+        else:
+            bh = round(h * weights[i] / total_w)
+        cells.append((x, round(y), w, bh))
+        y += bh
+        if y >= r[1] + h:
+            break
+
 def layout(algorithm, blocks, seed):
     """Generate positioned cells from an algorithm + blocks + seed.
 
@@ -71,7 +132,8 @@ def layout(algorithm, blocks, seed):
     rnd = _rng(seed)
     cells = []
     root = (0, 0, W, H)
-    {"golden": _golden_split, "grid": _grid, "radial": _radial}[algorithm](root, 3, cells, rnd)
+    {"golden": _golden_split, "grid": _grid, "radial": _radial,
+     "spiral": _spiral, "mosaic": _mosaic, "stack": _stack}[algorithm](root, 3, cells, rnd)
     if not blocks:
         return []
     return [{"x": x, "y": y, "w": w, "h": h, "block": blocks[i % len(blocks)]}

@@ -70,3 +70,49 @@ def test_canvas_dimensions():
             assert c["y"] >= 0
             assert c["x"] + c["w"] <= W + 1  # rounding
             assert c["y"] + c["h"] <= H + 1
+
+
+# ---------------------------------------------------------------------------
+# New algorithms: spiral, mosaic, stack
+# ---------------------------------------------------------------------------
+def test_layout_spiral():
+    """Spiral algorithm produces cells."""
+    blocks = [make_block("heading", "Test"), make_block("body", "Body")]
+    cells = layout("spiral", blocks, 505)
+    assert len(cells) >= 3
+    assert all("x" in c and "y" in c for c in cells)
+
+
+def test_layout_mosaic():
+    """Mosaic algorithm produces cells."""
+    blocks = [make_block("heading", "Test"), make_block("body", "Body")]
+    cells = layout("mosaic", blocks, 606)
+    assert len(cells) >= 3
+    assert all("x" in c and "y" in c for c in cells)
+
+
+def test_layout_stack():
+    """Stack algorithm produces cells."""
+    blocks = [make_block("heading", "Test"), make_block("body", "Body")]
+    cells = layout("stack", blocks, 707)
+    assert len(cells) >= 2
+    # Stack cells should be full-width
+    for c in cells:
+        assert c["w"] == W
+
+
+def test_new_algorithms_deterministic():
+    """New algorithms are deterministic for a given seed."""
+    blocks = [make_block("heading", "Test")]
+    for algo in ["spiral", "mosaic", "stack"]:
+        a = layout(algo, blocks, 42)
+        b = layout(algo, blocks, 42)
+        assert a == b
+
+
+def test_six_algorithms_available():
+    """All six algorithms are listed."""
+    assert len(ALGORITHMS) == 6
+    assert "spiral" in ALGORITHMS
+    assert "mosaic" in ALGORITHMS
+    assert "stack" in ALGORITHMS

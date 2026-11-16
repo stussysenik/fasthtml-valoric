@@ -2,15 +2,18 @@
 
 **Generative layout stories — author scenes, each one grows from a seed + algorithm.**
 
-A microkernel web app built with FASTHTMX. One core engine, plugin-based features, professional UI, deployment-ready.
+A microkernel web app built with FastHTML. One core engine, plugin-based features, Scandinavian design, deployment-ready.
 
 ## What it is
 
-Each **story** is an ordered chain of **scenes**. Each **scene** is a procedural layout grown from a seed, an algorithm, and content blocks. Three algorithms, pure Python:
+Each **story** is an ordered chain of **scenes**. Each **scene** is a procedural layout grown from a seed, an algorithm, and content blocks:
 
 - **Golden** — recursive phi-ratio subdivision
 - **Grid** — shuffled column/row fill
 - **Radial** — blocks orbiting a gravitational center
+- **Spiral** — Fibonacci curve, organic flow
+- **Mosaic** — irregular tiles, stained-glass packing
+- **Stack** — horizontal bands, editorial rhythm
 
 Seeded → reproducible → shareable. HTMX drives the filmstrip.
 
@@ -19,28 +22,13 @@ Seeded → reproducible → shareable. HTMX drives the filmstrip.
 ```
 app/
 ├── core/          ← Microkernel: pure layout engine + renderer
-│   ├── engine.py    · (seed, algorithm, blocks) → positioned cells
-│   └── renderer.py  · cells → FastHTML components
-├── plugins/       ← Feature extensions (independent, swappable)
-│   ├── db.py        · SQLite persistence
-│   ├── auth.py      · Session-based auth (PBKDF2)
-│   └── billing.py   · Free/Pro tier enforcement
-├── routes/        ← Thin HTTP layer (wires core + plugins)
-├── ui/            ← MonsterUI design system + theme
+├── plugins/       ← Feature extensions (db, auth, billing)
+├── routes/        ← Thin HTTP layer
+├── ui/            ← Scandinavian design system + theme
 └── __init__.py    ← App factory + route registration
 ```
 
 The **core** has zero HTTP/DB/auth dependencies — it's a pure function library. Everything else is a plugin.
-
-## Pricing
-
-| | Free | Pro |
-|---|---|---|
-| Stories | 3 | Unlimited |
-| Scenes/story | 10 | Unlimited |
-| Algorithms | All | All |
-| Public sharing | ✗ | ✓ |
-| **Price** | **$0** | **$12/mo** |
 
 ## Run it
 
@@ -57,7 +45,7 @@ python app.py
 
 ```bash
 python -m pytest tests/ -v
-# 18 tests: core engine + plugins
+# 71 tests: core engine + plugins
 ```
 
 ## Deploy
@@ -66,25 +54,28 @@ python -m pytest tests/ -v
 # Docker
 docker compose up
 
-# Railway / Render (Procfile)
-web: uvicorn app:app --host 0.0.0.0 --port $PORT
+# Fly.io
+fly launch --dockerfile Dockerfile && fly deploy
 
-# CI/CD: push to main → auto-deploy
+# Railway / Render (auto-detects Procfile)
 ```
 
-## Git Workflow
+## Pricing
 
-- `main` — always deployable, CI runs on push
-- `microkernel-v1` — feature branch (this work)
-- Features → PR → review → merge to main → deploy
+| | Free | Pro |
+|---|---|---|
+| Stories | 3 | Unlimited |
+| Scenes/story | 10 | Unlimited |
+| Algorithms | All | All |
+| Public sharing | ✗ | ✓ |
+| **Price** | **$0** | **$12/mo** |
 
 ## Routes
 
 | Path | What |
 |------|------|
-| `/` | Home — public stories |
+| `/` | Landing — marketing |
 | `/story/{sid}` | Player — filmstrip playback |
-| `/story/{sid}/scene/{idx}` | HTMX partial — swap scene |
 | `/login`, `/register` | Auth |
 | `/dashboard` | User's stories |
 | `/new`, `/story/{sid}/edit` | Create & edit stories |
