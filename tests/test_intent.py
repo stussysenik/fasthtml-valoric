@@ -14,9 +14,9 @@ def test_valid_intent_passes():
 
 
 def test_unknown_algorithm_and_stray_key_named():
-    raw = _valid() | {"algorithm": "spiral", "font": "inter"}
+    raw = _valid() | {"algorithm": "hexagonal", "font": "inter"}
     v = validate(raw)
-    assert any("algorithm" in x and "spiral" in x for x in v)
+    assert any("algorithm" in x and "hexagonal" in x for x in v)
     assert any("font" in x for x in v)
 
 

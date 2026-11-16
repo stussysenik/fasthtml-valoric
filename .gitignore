@@ -1,22 +1,25 @@
-# Python-generated files
+# Python
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
+*.pyc
+.pytest_cache/
 
-# Virtual environments
+# Virtual environment
 .venv
 
-# App data
+# Runtime data
 data/
 *.db
 *.sqlite3
+*.db-shm
+*.db-wal
+
+# Generated
+openapi.json
 
 # Secrets
 .sesskey
 .env
+.env.local
 
 # IDE
 .idea/
@@ -24,3 +27,6 @@ data/
 
 # OS
 .DS_Store
+
+# uv
+uv.lock

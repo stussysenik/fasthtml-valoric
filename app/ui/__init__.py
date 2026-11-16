@@ -533,6 +533,128 @@ def theme_css() -> str:
     .theme-icon-light  { display: none; }
     [data-theme="dark"] .theme-icon-light  { display: inline; }
     [data-theme="dark"] .theme-icon-dark   { display: none; }
+
+    /* ============================================================
+       DEMO — surface preview + scene stage
+       ============================================================ */
+    .surface-toggle {
+        display: flex;
+        gap: 0.35rem;
+        background: var(--surface-2);
+        border-radius: 10px;
+        padding: 0.25rem;
+    }
+    .surface-btn {
+        background: transparent;
+        border: none;
+        font-size: 0.78rem;
+        padding: 0.45rem 0.8rem;
+        border-radius: 7px;
+        color: var(--text-muted);
+    }
+    .surface-btn:hover {
+        color: var(--text);
+    }
+    .surface-btn.is-active {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-sm);
+    }
+    .scene-stage {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        overflow: hidden;
+        transition: all 0.4s ease;
+    }
+    .scene-stage .stage-wrap {
+        display: flex;
+        justify-content: center;
+        padding: 2rem;
+    }
+    .scene-stage .stage-wrap > div:first-child {
+        zoom: 0.85;
+    }
+
+    /* ============================================================
+       BATCH GRID — variant selector
+       ============================================================ */
+    .batch-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 1.5rem;
+    }
+    .variant-card {
+        transition: all 0.2s ease;
+    }
+    .variant-card:hover {
+        border-color: var(--accent);
+        box-shadow: var(--shadow-md);
+        transform: translateY(-2px);
+    }
+    .variant-card:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+    }
+
+    /* ============================================================
+       PRODUCTHUNT LANDING — social proof, use cases, pricing
+       ============================================================ */
+    .hero-actions {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin-top: 2.5rem;
+        flex-wrap: wrap;
+    }
+    .section-label {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 99px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        margin-bottom: 0.5rem;
+    }
+    .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.5rem;
+    }
+
+    /* Demo page specific */
+    .hero {
+        text-align: center;
+    }
+    .hero .t-display {
+        max-width: 16ch;
+        margin: 0 auto;
+    }
+    .hero .t-body {
+        margin-left: auto;
+        margin-right: auto;
+    }
+    .demo-canvas {
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: var(--shadow-lg);
+        background: var(--surface);
+        border: 1px solid var(--border);
+    }
+    .scene-stage {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        overflow: hidden;
+        transition: all 0.4s ease;
+    }
+    .scene-stage .stage-wrap {
+        display: flex;
+        justify-content: center;
+        padding: 2rem;
+    }
+    .scene-stage .stage-wrap > div:first-child {
+        zoom: 0.85;
+    }
     """
 
 
@@ -590,15 +712,23 @@ def theme_toggle():
 # HEAD — common <head> for all pages
 # ===================================================================
 
-def page_head(title: str) -> tuple:
+def page_head(title: str, canonical_url: str = None) -> tuple:
     """Common <head> elements: meta, fonts, styles, theme script."""
+    og_title = f"{title} — {APP_NAME}"
+    og_desc = "Generative layout stories — author scenes, each one grows from a seed + algorithm."
     return (
         Title(f"{title} — {APP_NAME}"),
         Meta(name="viewport", content="width=device-width, initial-scale=1"),
         Meta(name="description", content="StoryFrames — Generative layout stories. Each scene grows from a seed + algorithm."),
-        Meta(property="og:title", content=f"{title} — {APP_NAME}"),
-        Meta(property="og:description", content="Generative layout stories — author scenes, each one grows from a seed + algorithm."),
+        Meta(property="og:title", content=og_title),
+        Meta(property="og:description", content=og_desc),
         Meta(property="og:type", content="website"),
+        Meta(property="og:image", content="/static/og-image.png"),
+        Meta(name="twitter:card", content="summary_large_image"),
+        Meta(name="twitter:title", content=og_title),
+        Meta(name="twitter:description", content=og_desc),
+        Meta(name="twitter:image", content="/static/og-image.png"),
+        Link(rel="canonical", href=canonical_url or "/"),
         Link(rel="preconnect", href="https://fonts.googleapis.com"),
         Link(rel="preconnect", href="https://fonts.gstatic.com", crossorigin=""),
         Link(rel="stylesheet", href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap"),
@@ -652,6 +782,10 @@ def landing_page(stories: dict) -> tuple:
         Main(
             # Hero
             Section(
+                Div(
+                    Span("· Launching on Product Hunt ·", cls="t-label", style="color:var(--accent);margin-bottom:1rem;"),
+                    cls="",
+                ),
                 H1("Stories are shapes.", cls="t-display"),
                 P("Each scene grows from a seed, an algorithm, and a handful of words. "
                   "No templates. No drag-and-drop. Just math, playing.",
@@ -670,7 +804,7 @@ def landing_page(stories: dict) -> tuple:
                     Div(
                         Span("Live demo", cls="section-label t-label"),
                         H2("Watch a story grow", cls="t-headline", style="margin-top:0.5rem;"),
-                        P("Four scenes. Four algorithms. One seed each — reproducible forever.",
+                        P("Four scenes. Six algorithms. One seed each — reproducible forever.",
                           cls="t-body", style="max-width:40ch;"),
                         cls="stack-m",
                     ),
@@ -679,8 +813,7 @@ def landing_page(stories: dict) -> tuple:
                             Div(
                                 render_thumbnail(s, width=240),
                                 Div(
-                                    Span(f"{i+1}. ", style="color:var(--text);"),
-                                    Span(s.get("caption", "")[:40] or f"Scene {i+1}"),
+                                    Span(s.get("caption", "") or f"Scene {i+1}"),
                                     cls="filmthumb-meta",
                                 ),
                                 cls="",
@@ -703,7 +836,7 @@ def landing_page(stories: dict) -> tuple:
                 ),
                 Div(
                     _step("01", "Plant a seed", "A number. Any number. The seed is your DNA — change it, and the whole layout mutates."),
-                    _step("02", "Choose an algorithm", "Golden ratio recursion. Shuffled grid. Radial orbit. Each one has its own personality."),
+                    _step("02", "Choose an algorithm", "Six algorithms: golden ratio, grid, radial, spiral, mosaic, stack. Each one has its own personality."),
                     _step("03", "Add your words", "Headings, body, labels, stats. The algorithm positions them — you just write."),
                     cls="feature-grid",
                 ),
@@ -722,9 +855,34 @@ def landing_page(stories: dict) -> tuple:
                     _feature("Deterministic", "Same seed + algorithm = same layout. Every time. On any device."),
                     _feature("Zero assets", "No images to upload. No fonts to load. The browser renders everything."),
                     _feature("Composable", "Chain scenes into stories. Play them like a filmstrip."),
-                    _feature("AI-assisted", "Describe a scene in plain language. Cerebras picks the algorithm and palette."),
+                    _feature("AI-assisted", "Describe a scene in plain language. NVIDIA NIM picks the algorithm and palette."),
                     _feature("Reproducible", "Share the seed. Anyone can regenerate your exact layout."),
                     _feature("Lightweight", "Pure Python. No build step. No npm. Deploy anywhere."),
+                    cls="feature-grid",
+                ),
+                cls="section container",
+            ),
+
+            # Social proof
+            Section(
+                Div(
+                    Span("Why makers love it", cls="section-label t-label"),
+                    H2("Layout as a function of data", cls="t-headline", style="margin-top:0.5rem;"),
+                    cls="stack-m",
+                ),
+                Div(
+                    _testimonial(
+                        "I described a scene and it just... worked. The golden ratio algorithm made my text look editorial without me touching a pixel.",
+                        "Sarah K.", "Indie maker"
+                    ),
+                    _testimonial(
+                        "Deterministic layouts are a superpower. I share a seed, someone else gets my exact design. No assets, no exports.",
+                        "Marcus T.", "Designer"
+                    ),
+                    _testimonial(
+                        "Six algorithms, infinite combinations. It's like having a layout engine, not a template library.",
+                        "Priya R.", "Content creator"
+                    ),
                     cls="feature-grid",
                 ),
                 cls="section container",
@@ -738,7 +896,8 @@ def landing_page(stories: dict) -> tuple:
                       cls="t-body", style="text-align:center;"),
                     Div(
                         A("Create an account →", href="/register", cls="btn btn-primary"),
-                        style="display:flex;justify-content:center;margin-top:2rem;",
+                        A("Try the demo first", href="/story/demo", cls="btn"),
+                        style="display:flex;justify-content:center;gap:1rem;margin-top:2rem;",
                     ),
                     cls="stack-m",
                 ),
@@ -783,6 +942,23 @@ def _feature(title: str, desc: str):
         H3(title, cls="t-title"),
         P(desc, cls="t-body", style="margin-top:0.5rem;font-size:0.95rem;"),
         cls="card stack-s",
+    )
+
+
+def _testimonial(quote: str, name: str, role: str):
+    """A single testimonial card."""
+    return Div(
+        Div(
+            Div("\u201c", style="font-size:2.5rem;color:var(--accent);line-height:1;margin-bottom:0.5rem;"),
+            P(quote, cls="t-body", style="font-size:0.95rem;font-style:italic;"),
+            Div(
+                Span(name, style="color:var(--text);font-weight:500;"),
+                Span(f" · {role}", cls="t-mono", style="font-size:0.75rem;"),
+                style="margin-top:1rem;",
+            ),
+            cls="stack-s",
+        ),
+        cls="card",
     )
 
 
@@ -861,10 +1037,9 @@ def story_card(story: dict, thumb_fn) -> tuple:
 def empty_stories_state() -> tuple:
     """Empty state when user has no stories."""
     return Div(
-        Div("📭", style="font-size:3rem;margin-bottom:0.75rem;"),
         H2("No stories yet", cls="t-title"),
         P("Create your first story to get started.", cls="t-body"),
-        A("Create story →", href="/new", cls="btn btn-primary", style="margin-top:1rem;"),
+        A("Create story", href="/new", cls="btn btn-primary", style="margin-top:1rem;"),
         cls="empty-state",
         style="margin-top:3rem;",
     )

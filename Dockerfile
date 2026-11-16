@@ -1,7 +1,7 @@
 # StoryFrames — production Dockerfile
 # Usage: docker build -t storyframes . && docker run -p 8000:8000 --env-file .env.local storyframes
 
-FROM python:3.13-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 

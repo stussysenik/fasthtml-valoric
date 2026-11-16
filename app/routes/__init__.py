@@ -33,12 +33,38 @@ from app.plugins import *
 from app.ui import *
 from app.ui.roles import switch, toast
 from app.core.nim import is_available as nim_available, generate_scene as ai_generate_scene
+from app.core.analytics import record_view
+
+# ---------------------------------------------------------------------------
+# Export helpers
+# ---------------------------------------------------------------------------
+def _export_png_response(scene, sid, idx):
+    """Return PNG bytes as a downloadable response."""
+    png_bytes = export_scene_png(scene, scale=2)
+    from starlette.responses import Response
+    return Response(
+        png_bytes,
+        media_type="image/png",
+        headers={"Content-Disposition": f"attachment; filename=\"story-{sid}-scene-{idx}.png\""},
+    )
+
+
+def _export_html_response(scene):
+    """Return standalone HTML as a downloadable response."""
+    html_str = export_scene_html(scene)
+    from starlette.responses import Response
+    return Response(
+        html_str,
+        media_type="text/html",
+        headers={"Content-Disposition": "attachment; filename=\"scene.html\""},
+    )
 
 # ---------------------------------------------------------------------------
 # Public — LANDING PAGE (marketing, editorial)
 # ---------------------------------------------------------------------------
 def home_route(session):
     """Public landing page — marketing, not the tool."""
+    record_view("/")
     stories = get_stories()
     return landing_page(stories)
 
@@ -161,7 +187,7 @@ def dashboard_route(session):
     cards = [story_card(st, film_thumb) for st in mine.values()]
     content = [
         H1("Your stories", cls="t-headline"),
-        P(f"{len(mine)} stories · {plan_limits(user)['price']} plan", cls="t-mono", style="margin-bottom:1.5rem;"),
+        P(f"{len(mine)} stories · {'Pro' if plan_limits(user)['price'] != '$0' else 'Free'}", cls="t-mono", style="margin-bottom:1.5rem;"),
         A("+ New story", href="/new", cls="btn btn-primary", style="margin-bottom:2rem;"),
     ] + (cards if cards else [empty_stories_state()])
 
@@ -173,6 +199,7 @@ def dashboard_route(session):
 # ---------------------------------------------------------------------------
 def story_player_route(session, sid: str):
     """Play a story — filmstrip view."""
+    record_view(f"/story/{sid}")
     st = get_story(sid)
     if not st:
         return product_page("Not found",
@@ -211,6 +238,8 @@ def story_player_route(session, sid: str):
                     Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/{(len(st['scenes'])-1)%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Previous scene"),
                     Div("1 / " + str(len(st['scenes'])), id="count", cls="count"),
                     Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/{1%max(len(st['scenes']),1)}", hx_target="#stage", aria_label="Next scene"),
+                    A("↓ PNG", href=f"/story/{sid}/scene/0/export/png", cls="btn btn-ghost", aria_label="Download scene as PNG"),
+                    A("↓ HTML", href=f"/story/{sid}/scene/0/export/html", cls="btn btn-ghost", aria_label="Download scene as HTML"),
                     cls="controls",
                 ),
                 cls="stack-m",
@@ -251,9 +280,30 @@ def scene_partial_route(session, sid: str, idx: int):
             Button("◀ Prev", cls="btn", hx_get=f"/story/{sid}/scene/{(idx-1)%total}", hx_target="#stage"),
             Div(f"{idx+1} / {total}", id="count", cls="count"),
             Button("Next ▶", cls="btn", hx_get=f"/story/{sid}/scene/{(idx+1)%total}", hx_target="#stage"),
+            A("↓ PNG", href=f"/story/{sid}/scene/{idx}/export/png", cls="btn btn-ghost"),
+            A("↓ HTML", href=f"/story/{sid}/scene/{idx}/export/html", cls="btn btn-ghost"),
             cls="controls",
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# Export routes
+# ---------------------------------------------------------------------------
+def export_png_route(session, sid: str, idx: int):
+    """Download a scene as PNG."""
+    st = get_story(sid)
+    if not st or not (0 <= idx < len(st['scenes'])):
+        return Response(status_code=404)
+    return _export_png_response(st['scenes'][idx], sid, idx)
+
+
+def export_html_route(session, sid: str, idx: int):
+    """Download a scene as standalone HTML."""
+    st = get_story(sid)
+    if not st or not (0 <= idx < len(st['scenes'])):
+        return Response(status_code=404)
+    return _export_html_response(st['scenes'][idx])
 
 
 # ---------------------------------------------------------------------------
@@ -348,8 +398,13 @@ def story_editor_route(session, sid: str):
                 Div(
                     *[Div(
                         Div(render_scene(s), style="transform:scale(0.55);transform-origin:top left;"),
-                        Div(f"seed {s['seed']} · {s['algorithm']} · {s['palette']}", cls="t-mono", style="padding:0.250rem 0 1.5rem;"),
-                    ) for s in st['scenes']],
+                        Div(
+                            Span(f"seed {s['seed']} · {s['algorithm']} · {s['palette']}", cls="t-mono"),
+                            A("↓ PNG", href=f"/story/{sid}/scene/{i}/export/png", cls="btn btn-ghost", style="padding:0.3rem 0.6rem;font-size:0.75rem;"),
+                            A("↓ HTML", href=f"/story/{sid}/scene/{i}/export/html", cls="btn btn-ghost", style="padding:0.3rem 0.6rem;font-size:0.75rem;"),
+                            style="padding:0.25rem 0 1.5rem;display:flex;gap:0.5rem;align-items:center;",
+                        ),
+                    ) for i, s in enumerate(st['scenes'])],
                     id="scenelist",
                 ),
                 cls="card",
@@ -542,7 +597,7 @@ def editor_form(sid: str):
             style="min-height:60px;resize:vertical;",
             aria_label="AI scene description",
         ),
-        Button("✨ Generate with AI", cls="btn btn-primary", style="margin-top:0.5rem;width:100%;",
+        Button("Generate with AI", cls="btn btn-primary", style="margin-top:0.5rem;width:100%;",
                hx_post=f"/api/story/{sid}/scene",
                hx_include="[name='ai_prompt']",
                hx_target="#scenelist", hx_swap="afterbegin"),
@@ -552,7 +607,7 @@ def editor_form(sid: str):
     return Form(
         # Manual controls
         Div(
-            Label("Seed", Input(name="seed", type="number", value=str(random.randint(100, 999)), aria_label="Scene seed number")),
+            Label("Seed", Input(name="seed", type="number", value=str(random.randint(100, 999)), min="0", max="999999", aria_label="Scene seed number")),
             Label("Algorithm", Select(NotStr(algo_opts), name="algorithm", aria_label="Layout algorithm")),
             Label("Palette", Select(NotStr(pal_opts), name="palette", aria_label="Color palette")),
             Label("Caption", Input(name="caption", placeholder="Scene caption", aria_label="Scene caption")),
@@ -584,3 +639,6 @@ def editor_form(sid: str):
         ai_section,
         hx_post=f"/api/story/{sid}/scene", hx_target="#scenelist", hx_swap="afterbegin",
     )
+
+
+
