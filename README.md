@@ -1,83 +1,29 @@
 # StoryFrames
 
-**Generative layout stories — author scenes, each one grows from a seed + algorithm.**
+A seed plus an algorithm grows each scene in this procedural layout app.
 
-A microkernel web app built with FastHTML. One core engine, plugin-based features, Scandinavian design, deployment-ready.
+**Reviewed 2026-11-27** · 2026-08-25 → 2026-11-16 · 26 commits
 
-## What it is
+- **What it is** — FastHTML microkernel with six layout algorithms and a filmstrip player
+- **Focus** — making generated editorial layouts reproducible and shareable from one seed
+- **Learning outcome** — separating geometry from HTTP so layout rules stay pure and testable
+- **Innovation** — the core engine imports no HTTP, DB or auth code; billing and persistence live only in plugins
+- **Build** — 83 days, 26 commits
 
-Each **story** is an ordered chain of **scenes**. Each **scene** is a procedural layout grown from a seed, an algorithm, and content blocks:
+## Screenshots / evidence
 
-- **Golden** — recursive phi-ratio subdivision
-- **Grid** — shuffled column/row fill
-- **Radial** — blocks orbiting a gravitational center
-- **Spiral** — Fibonacci curve, organic flow
-- **Mosaic** — irregular tiles, stained-glass packing
-- **Stack** — horizontal bands, editorial rhythm
+No captured visual surface — no screenshots were committed for the layout renderer.
 
-Seeded → reproducible → shareable. HTMX drives the filmstrip.
+## Run
 
-## Architecture (Microkernel)
-
-```
-app/
-├── core/          ← Microkernel: pure layout engine + renderer
-├── plugins/       ← Feature extensions (db, auth, billing)
-├── routes/        ← Thin HTTP layer
-├── ui/            ← Scandinavian design system + theme
-└── __init__.py    ← App factory + route registration
-```
-
-The **core** has zero HTTP/DB/auth dependencies — it's a pure function library. Everything else is a plugin.
-
-## Run it
-
-```bash
-# Install
+```sh
 uv pip install -r requirements.txt
-
-# Run
 python app.py
-# → http://localhost:5001
-```
-
-## Test
-
-```bash
 python -m pytest tests/ -v
-# 71 tests: core engine + plugins
-```
-
-## Deploy
-
-```bash
-# Docker
 docker compose up
-
-# Fly.io
-fly launch --dockerfile Dockerfile && fly deploy
-
-# Railway / Render (auto-detects Procfile)
 ```
 
-## Pricing
+## Details
 
-| | Free | Pro |
-|---|---|---|
-| Stories | 3 | Unlimited |
-| Scenes/story | 10 | Unlimited |
-| Algorithms | All | All |
-| Public sharing | ✗ | ✓ |
-| **Price** | **$0** | **$12/mo** |
-
-## Routes
-
-| Path | What |
-|------|------|
-| `/` | Landing — marketing |
-| `/story/{sid}` | Player — filmstrip playback |
-| `/login`, `/register` | Auth |
-| `/dashboard` | User's stories |
-| `/new`, `/story/{sid}/edit` | Create & edit stories |
-| `/upgrade` | Pricing page |
-| `/api/story`, `/api/story/{sid}/scene` | JSON API |
+- Golden, Grid, Radial, Spiral, Mosaic and Stack are the six seeded algorithms
+- Extraction into `SceneIntent` carries most of the intelligence; NIM and Cerebras back that step
